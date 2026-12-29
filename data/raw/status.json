@@ -1,5 +1,5 @@
 {
-  "fetched_at": "2026-12-29T06:36:42+00:00",
+  "fetched_at": "2026-12-29T07:40:59+00:00",
   "calls": {
     "parking_zones": {
       "operation": "getParkingZone",
@@ -25,19 +25,15 @@
       "params": {},
       "bytes": 1974
     },
-    "lots_national": {
+    "lots": {
       "operation": "tn_pubr_prkplce_info_api",
-      "error": "HTTP 403: {\n  \"OpenAPI_ServiceResponse\": {\n    \"cmmMsgHeader\": {\n      \"errMsg\": \"SERVICE_KEY_IS_NOT_REGISTERED_ERROR\",\n      \"returnAuthMsg\": \"등록되지 않은 서비스키\",\n      \"returnReasonCode\": \"30\"\n    }\n  }\n}\n",
-      "total": 1,
-      "seen": 0,
-      "kept": 0
-    },
-    "lots_kotsa": {
-      "operation": "PrkSttusInfo_v1",
-      "error": "RemoteDisconnected",
-      "total": 1,
-      "seen": 0,
-      "kept": 0
+      "counts": {
+        "전남광주통합특별시 동구": 297,
+        "전남광주통합특별시 서구": 70,
+        "전남광주통합특별시 남구": 27,
+        "전남광주통합특별시 북구": 85,
+        "전남광주통합특별시 광산구": 61
+      }
     }
   }
 }

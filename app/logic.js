@@ -9,7 +9,7 @@ export const STATUS = {
 const M_PER_LAT = 110950;
 const MIN_BUFFER = 10; // metres; outlines and GPS are never exact, however confident the phone is
 const MAX_ACCURACY = 100; // beyond this a reading cannot tell one street from the next
-const LOT_RADIUS = 40; // lots are single points, so allow for their size
+const LOT_RADIUS = 25; // lots are single points; wider than this swallows the streets around them
 const LOT_MAX_ACCURACY = 30;
 const BROAD_AREA = 200000; // m2; an outline this big covers a neighbourhood, not a street
 
@@ -65,6 +65,26 @@ export function nearbyLots(p, lots, count = 3) {
     .slice(0, count);
 }
 
+const won = (n) => `₩${n.toLocaleString("en-US")}`;
+
+export function feeText({ cost, fee }) {
+  if (cost === "free") return "Free";
+  if (cost === "mixed") return "Free at some times, paid at others";
+  if (cost !== "paid") return "";
+  if (!fee) return "Paid, see the sign for rates";
+  const [first, price, step, stepPrice, dayMax] = fee;
+  const start = price ? `${won(price)} for the first ${first} min` : `First ${first} min free`;
+  return `${start}, then ${won(stepPrice)} per ${step} min${dayMax ? `, day pass ${won(dayMax)}` : ""}`;
+}
+
+export function hoursText({ hours }) {
+  if (!hours) return "";
+  const [week, sat, holiday] = hours.map(([a, b]) => (a === "00:00" && b >= "23:59" ? "24 hours" : `${a}–${b}`));
+  if (week === sat && week === holiday) return week;
+  if (sat === holiday) return `Weekdays ${week}, weekends and holidays ${sat}`;
+  return `Weekdays ${week}, Sat ${sat}, Sun and holidays ${holiday}`;
+}
+
 /**
  * accuracy: radius in metres from the phone, or 0 for a spot picked on the map.
  * Returns { status, reason, certain, zone, broad, lot, district }.
@@ -77,7 +97,8 @@ export function check(p, accuracy, { zones, lots, districts }) {
 
   if (!Number.isFinite(accuracy) || accuracy > MAX_ACCURACY) return { ...result, reason: "rough" };
 
-  const [closest] = nearbyLots(p, lots, 1);
+  // Private lots are listed nearby but never give the "official" answer: downtown is full of them.
+  const [closest] = nearbyLots(p, lots.filter((l) => l.public), 1);
   const lot = closest && closest.metres <= LOT_RADIUS && accuracy <= LOT_MAX_ACCURACY ? closest : null;
 
   const buffer = Math.max(accuracy, MIN_BUFFER);

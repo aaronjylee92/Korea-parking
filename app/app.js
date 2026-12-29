@@ -1,4 +1,4 @@
-import { STATUS, check, distance, nearbyLots } from "./logic.js";
+import { STATUS, check, distance, feeText, hoursText, nearbyLots } from "./logic.js";
 import { KINDS, addNote, clearParked, deleteNote, elapsed, getNotes, getParked, notesNear, setParked } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -43,6 +43,7 @@ function show(status, title, detail) {
 function clearResult() {
   $("limited").hidden = true;
   $("lots").hidden = true;
+  $("unplaced").hidden = true;
   $("notes").hidden = true;
   $("actions").hidden = true;
   $("problem").hidden = true;
@@ -153,7 +154,9 @@ function describe(r, accuracy, picked) {
     if (r.certain) return `${you} in ${kind}: ${r.zone.name}.`;
     return `${may} in ${kind}: ${r.zone.name}. It's too close to tell, so don't risk it.`;
   }
-  if (r.status === "lot") return `${r.lot.name}. Park inside the lot, not on the street beside it.`;
+  if (r.status === "lot") return r.lot.street
+    ? `${r.lot.name}. This is street parking: use only the marked bays.`
+    : `${r.lot.name}. Park inside the lot, not on the street beside it.`;
   if (r.reason === "rough") return `Your location is only accurate to ${Number.isFinite(accuracy) ? metres(accuracy) : "an unknown distance"}, too rough to check a street. Move into the open and try again.`;
   if (r.reason === "outside") return "This app only covers Gwangju Metropolitan City.";
   return "Nothing is mapped at this spot. That doesn't mean you can park here.";
@@ -184,8 +187,17 @@ function render(point, accuracy, picked) {
       const name = document.createElement("strong");
       name.textContent = lot.name;
       const info = document.createElement("span");
-      info.textContent = `${lot.metres < 10 ? "Right here" : `${metres(lot.metres)} away`}, ${lot.spaces} spaces`;
+      const kind = lot.street ? "street parking" : lot.public ? "public lot" : "private lot";
+      const spaces = lot.spaces ? `, ${lot.spaces} spaces` : "";
+      info.textContent = `${lot.metres < 10 ? "Right here" : `${metres(lot.metres)} away`}, ${kind}${spaces}`;
       text.append(name, info);
+      const terms = [feeText(lot), hoursText(lot)].filter(Boolean).join(". ");
+      if (terms) {
+        const line = document.createElement("span");
+        line.className = "terms";
+        line.textContent = terms;
+        text.append(line);
+      }
       const go = document.createElement("span");
       go.className = "go";
       go.textContent = "Naver Map";
@@ -194,6 +206,8 @@ function render(point, accuracy, picked) {
       return li;
     }),
   );
+
+  $("unplaced").hidden = r.district?.name !== "Dong-gu" || !data.unplaced?.length;
 
   // Too rough to be worth saving.
   $("actions").hidden = r.reason === "rough" || noteAt !== null;
@@ -272,11 +286,33 @@ async function start() {
     const color = zone.kind === "school" ? SCHOOL : RED;
     L.polygon(zone.rings, { renderer: canvas, color, weight: 1.5, fillOpacity: 0.28, interactive: false }).addTo(map);
   }
-  for (const lot of data.lots) {
+  $("unplaced-list").replaceChildren(
+    ...(data.unplaced ?? []).map((lot) => {
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.href = `https://map.naver.com/p/search/${encodeURIComponent(lot.address)}`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      const text = document.createElement("span");
+      const name = document.createElement("strong");
+      name.textContent = lot.name;
+      const info = document.createElement("span");
+      info.textContent = [feeText(lot), `${lot.spaces} spaces`].filter(Boolean).join(", ");
+      text.append(name, info);
+      const go = document.createElement("span");
+      go.className = "go";
+      go.textContent = "Naver Map";
+      a.append(text, go);
+      li.append(a);
+      return li;
+    }),
+  );
+  for (const lot of data.lots.filter((l) => l.public)) {
     L.marker(lot.at, { interactive: false, keyboard: false, icon: L.divIcon({ className: "", iconSize: [24, 24], html: `<svg viewBox="0 0 60 60" width="24" height="24">${SIGNS.lot}</svg>` }) }).addTo(map);
   }
   const fetched = day(`${data.fetched}T00:00:00`);
-  $("source").textContent = `Zones: Gwangju C-ITS via data.go.kr, downloaded ${fetched}. The city doesn't date its enforcement zones; school zones are from ${data.schoolYear}. Red is enforcement, brown is school. Your location is checked on this phone and never sent to us. The curb and signs always win.`;
+  const lotSource = data.lotDates?.length ? `Lots, fees and hours: the national parking list, last updated by the districts between ${data.lotDates.map((d) => day(`${d}T00:00:00`)).join(" and ")}, so check the sign.` : "";
+  $("source").textContent = `Zones: Gwangju C-ITS via data.go.kr, downloaded ${fetched}. The city doesn't date its enforcement zones; school zones are from ${data.schoolYear}. ${lotSource} Red is enforcement, brown is school. Your location is checked on this phone and never sent to us. The curb and signs always win.`;
 
   setUpNotesAndCar();
   $("locate").disabled = false;

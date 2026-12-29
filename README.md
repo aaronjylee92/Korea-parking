@@ -1,7 +1,7 @@
 # Korea-parking
 
 A free Home Screen web app for iPhone that warns when you are in a known
-no-parking zone in Gwangju Metropolitan City and lists nearby parking lots.
+no-parking zone in Gwangju Metropolitan City and lists nearby parking lots with fees and hours.
 
 It never says parking is allowed because data is missing. The curb and signs win.
 

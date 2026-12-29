@@ -78,3 +78,7 @@ li .go { color: var(--blue); font-weight: 600; white-space: nowrap; }
   #map { flex: 1 1 50%; }
   #panel { flex: 0 0 50%; max-height: none; border-top: 0; border-left: 1px solid var(--line); }
 }
+
+details { margin-top: 16px; }
+summary { min-height: 44px; display: flex; align-items: center; color: var(--blue); font-weight: 600; cursor: pointer; }
+.terms { display: block; }
