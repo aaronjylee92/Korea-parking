@@ -12,13 +12,13 @@ concurrency: fetch-data
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Fetch
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python3 scripts/fetch_cits.py
+        run: python3 scripts/fetch_data.py
       - name: Build app data
         run: python3 scripts/build_data.py
       - name: Test before publishing
