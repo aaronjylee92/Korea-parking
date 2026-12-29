@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { areaOf, check, distance, distanceToZone, inside, nearbyLots } from "../app/logic.js";
+import { areaOf, check, distance, distanceToZone, feeText, hoursText, inside, nearbyLots } from "../app/logic.js";
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
 const M = 1 / 110950; // one metre of latitude
@@ -9,7 +9,7 @@ const square = (lat, lng, d = 0.001) => [[lat, lng], [lat, lng + d], [lat + d, l
 const zone = (id, kind, ...rings) => ({ id, name: id, kind, rings });
 const world = {
   zones: [zone("street", "enforcement", square(35.15, 126.85))],
-  lots: [{ id: "lot", name: "lot", at: [35.16, 126.86] }],
+  lots: [{ id: "lot", name: "lot", public: true, at: [35.16, 126.86] }],
   districts: [{ name: "Test-gu", limited: false, rings: [square(35.1, 126.8, 0.1)] }],
 };
 
@@ -37,7 +37,7 @@ test("lot needs a close, accurate reading", () => {
   assert.equal(check([35.16 + 45 * M, 126.86], 10, world).status, "none");
 });
 test("a zone always beats a lot at the same spot", () => {
-  const w = { ...world, lots: [{ id: "x", at: [35.1505, 126.8505] }] };
+  const w = { ...world, lots: [{ id: "x", public: true, at: [35.1505, 126.8505] }] };
   const r = check([35.1505, 126.8505], 5, w);
   assert.deepEqual([r.status, r.lot.id], ["zone", "x"]);
 });
@@ -94,4 +94,33 @@ test("nearest lots are sorted", () => {
   assert.equal(m.length, 3);
   assert.deepEqual(m, [...m].sort((a, b) => a - b));
   assert.ok(areaOf(square(35.15, 126.85)) > 9000);
+});
+
+test("a private lot is listed but never gives the official answer", () => {
+  const w = { ...world, lots: [{ name: "private", public: false, at: [35.16, 126.86] }] };
+  assert.equal(check([35.16, 126.86], 5, w).status, "none");
+  assert.equal(nearbyLots([35.16, 126.86], w.lots).length, 1);
+});
+test("fees and hours read clearly, and unknowns are not guessed", () => {
+  assert.equal(feeText({ cost: "free" }), "Free");
+  assert.equal(feeText({ cost: "paid" }), "Paid, see the sign for rates");
+  assert.equal(feeText({ cost: "paid", fee: [30, 700, 15, 350, 8000] }), "₩700 for the first 30 min, then ₩350 per 15 min, day pass ₩8,000");
+  assert.equal(feeText({ cost: "paid", fee: [30, 0, 15, 350, null] }), "First 30 min free, then ₩350 per 15 min");
+  assert.equal(feeText({}), "");
+  const all = ["00:00", "23:59"];
+  assert.equal(hoursText({ hours: [all, all, all] }), "24 hours");
+  assert.equal(hoursText({ hours: [["08:00", "22:00"], all, all] }), "Weekdays 08:00–22:00, weekends and holidays 24 hours");
+  assert.equal(hoursText({}), "");
+});
+test("real lots: inside Gwangju, and no two share a point", () => {
+  assert.ok(real.lots.length > 300);
+  assert.equal(new Set(real.lots.map((l) => l.at.join())).size, real.lots.length);
+  for (const l of real.lots) assert.ok(real.districts.some((d) => inside(l.at, d.rings)), l.name);
+});
+test("standing in the road 30 m from any real lot is never official parking", () => {
+  for (const l of real.lots) {
+    const p = [l.at[0] + 30 / 110950, l.at[1]];
+    const others = real.lots.some((o) => o.public && distance(p, o.at) <= 25);
+    if (!others) assert.notEqual(check(p, 5, real).status, "lot", l.name);
+  }
 });
