@@ -9,8 +9,8 @@ Audited 2026-12-28 for Gwangju Metropolitan City (광주광역시, now part of
 
 - **Supported now:** which spots get enforced, at what times, and a list of 806
   parking lots including 167 official street-parking entries (노상).
-- **Not yet proven:** the on-the-spot location check. It depends on the zone
-  outlines in the Gwangju C-ITS API, which need a data.go.kr key to read.
+- **Works, with gaps:** the on-the-spot location check. Zone outlines load and
+  follow real streets, but coverage is thin in Seo-gu and Dong-gu (finding 5).
 - **Never supported:** "you may park here" based on missing data.
 
 ## Sources checked
@@ -25,7 +25,7 @@ Dataset IDs are from data.go.kr. "Read" means the file was downloaded and counte
 | 15086023 | Buk-gu enforcement | Read | 179,771 | 2022-01 to 2023-10 | Unrestricted |
 | 15142136 | Dong-gu enforcement | Read | 56,176 | 2024 | Attribution |
 | 15091077 | Seo-gu alert locations | Read | 140 | 2025-10 to 2026-01 | Unrestricted |
-| 15098622 | C-ITS zones, school zones, live spaces | Spec only, needs key | Unknown | Page modified 2022-08-16 | Unrestricted |
+| 15098622 | C-ITS zones, school zones, live spaces | Read 2026-12-29 | 258 zones, 418 school zones, 9 lots | School zones 2021, zones undated, spaces live | Unrestricted |
 | 15099883 | Korea Transportation Safety Authority lots | Spec only, needs key | Unknown | Page modified 2026-10-01 | Unrestricted |
 | 15012896 | National lot standard data | Not read, download failed | Unknown | Updated twice a year | Not checked |
 | 3043284 | Public lot list | Rejected | - | 2025-05 | No commercial use or changes |
@@ -81,6 +81,35 @@ records. In Nam-gu and Buk-gu about a fifth of those were timed between 8pm and
 
 Fixed cameras also work weekends: 15% to 33% of their records by district.
 
+### 5. Zone outlines are usable but uneven
+
+![Zone coverage by district](zone-coverage.png)
+
+| District | Enforcement zones | School zones |
+|---|---|---|
+| Buk-gu | 98 | 118 |
+| Gwangsan-gu | 81 | 136 |
+| Nam-gu | 41 | 55 |
+| Dong-gu | 24 | 34 |
+| Seo-gu | 14 | 75 |
+
+- All 676 outlines are valid shapes. Districts were assigned by each outline's centre.
+- Seo-gu's alert file lists 140 enforcement places against 14 zones. Five Seo-gu
+  landmarks were 205 to 855 m from the nearest zone. Four of the five Nam-gu
+  landmarks tested could be located, and all were within 78 m of one.
+- This was a spot check: 9 of 23 landmarks could not be located, and none of the
+  Gwangsan-gu ones could.
+- One Seo-gu outline (상무지구전체) covers 0.8 km2, a whole neighbourhood. It must
+  read as "enforcement area", not as a precise zone.
+- Enforcement zones carry no date and no hours. School zones date from 2021;
+  asking for the previous day's returned nothing.
+
+### 6. Live spaces cover 9 lots
+
+One lot is listed twice. Two showed 0 free and two showed completely empty, which
+may be stuck sensors, and one was timestamped in the future. Show these with
+their update time, or leave them out.
+
 ## District rules
 
 "Observed" is what the records show, not an official rule.
@@ -109,13 +138,15 @@ Strict zones, 1 minute (Seo-gu's list): within 5 m of hydrants and corners, with
 
 ## What unblocks Phase 2
 
-- [ ] C-ITS zones load, cover all 5 districts, and are recent enough to trust
+- [x] C-ITS zones load and follow real streets
+- [ ] Coverage and freshness: **not met** in Seo-gu and Dong-gu. Proceed only if
+  the app says so on screen
 - [ ] At least one source gives usable lot coordinates
 - [ ] Dong-gu holdout check: 90% known zone or "no data", none shown as parking
 
 ## Handling the API key
 
 The C-ITS API takes the key in the URL. A header key was rejected as missing.
-Plan: store it as a GitHub Actions secret, let a scheduled job fetch the data, and
-publish only the results. The key then never reaches the page or the repo. The
+It is stored as a GitHub Actions secret. `.github/workflows/fetch-data.yml` fetches
+the data and commits only the results. It is not on a schedule yet. The key then never reaches the page or the repo. The
 cost is that "live" spaces are only as fresh as the last scheduled run.
