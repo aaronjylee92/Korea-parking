@@ -1,4 +1,4 @@
-import { STATUS, check, distance, feeText, findLots, hoursText } from "./logic.js";
+import { STATUS, besideText, check, distance, feeText, findLots, hoursText } from "./logic.js";
 import { KINDS, addNote, clearParked, deleteNote, elapsed, exportNotes, getNotes, getParked, importNotes, notesNear, setParked } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -158,9 +158,10 @@ function describe(r, accuracy, picked) {
     if (r.certain) return `${you} in ${kind}: ${r.zone.name}.`;
     return `${may} in ${kind}: ${r.zone.name}. It's too close to tell, so don't risk it.`;
   }
-  if (r.status === "lot") return r.lot.street
-    ? `${r.lot.name}. This is street parking: use only the marked bays.`
-    : `${r.lot.name}. Park inside the lot, not on the street beside it.`;
+  if (r.status === "lot") {
+    const place = r.lot.street ? "This is street parking: use only the marked bays." : "Park inside the lot, not on the street beside it.";
+    return [`${r.lot.name}.`, besideText(r.lot, data.enforcement?.beside) || place].join(" ");
+  }
   if (r.reason === "rough") return `Your location is only accurate to ${Number.isFinite(accuracy) ? metres(accuracy) : "an unknown distance"}, too rough to check a street. Move into the open and try again.`;
   if (r.reason === "outside") return "This app only covers Gwangju Metropolitan City.";
   return "Nothing is mapped at this spot. That doesn't mean you can park here.";

@@ -89,6 +89,14 @@ export function findLots(lots, { query = "", free = false, street = false, open 
   return point ? nearbyLots(point, found, count) : found.slice(0, count);
 }
 
+/** A warning for lots whose own address appears in past ticket records. `beside` maps "lat,lng" to [count, from, to]. */
+export function besideText(lot, beside) {
+  const found = beside?.[lot.at.join()];
+  if (!found) return "";
+  const [count, from, to] = found;
+  return `Careful: ${count} tickets were recorded at this address in ${from === to ? from : `${from}–${to}`}, so stay fully inside the ${lot.street ? "marked bays" : "lot"}.`;
+}
+
 const won = (n) => `₩${n.toLocaleString("en-US")}`;
 
 export function feeText({ cost, fee }) {

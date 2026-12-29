@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { areaOf, check, distance, distanceToZone, feeText, findLots, hoursText, inside, nearbyLots, openNow } from "../app/logic.js";
+import { areaOf, besideText, check, distance, distanceToZone, feeText, findLots, hoursText, inside, nearbyLots, openNow } from "../app/logic.js";
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
 const M = 1 / 110950; // one metre of latitude
@@ -154,4 +154,13 @@ test("search and filters combine", () => {
   assert.deepEqual(names({ query: "궁동", free: true }), []);
   assert.deepEqual(names({ open: true }), ["대"]);
   assert.deepEqual(names({ point: [35.16, 126.92] }), ["궁", "대"]);
+});
+
+test("lots with past tickets at their own address carry a warning", () => {
+  const lot = { at: [35.1, 126.8], street: false };
+  assert.match(besideText(lot, { "35.1,126.8": [94, "2022", "2023"] }), /94 tickets .* 2022–2023, so stay fully inside the lot/);
+  assert.equal(besideText(lot, {}), "");
+  assert.equal(besideText(lot, undefined), "");
+  const { beside } = JSON.parse(readFileSync(new URL("../app/data/enforcement.json", import.meta.url)));
+  assert.ok(real.lots.filter((l) => besideText(l, beside)).length >= 8);
 });
