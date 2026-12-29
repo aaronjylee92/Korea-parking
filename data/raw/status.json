@@ -1,0 +1,43 @@
+{
+  "fetched_at": "2026-12-29T03:02:38+00:00",
+  "calls": {
+    "parking_zones": {
+      "operation": "getParkingZone",
+      "params": {},
+      "bytes": 112435
+    },
+    "school_zones": {
+      "operation": "getSchoolZone",
+      "params": {
+        "offerDate": "20261228"
+      },
+      "bytes": 55
+    },
+    "school_zones_20211231": {
+      "operation": "getSchoolZone",
+      "params": {
+        "offerDate": "20211231"
+      },
+      "bytes": 237277
+    },
+    "parking_spaces": {
+      "operation": "getFreeParkingSpace",
+      "params": {},
+      "bytes": 1974
+    },
+    "lots_national": {
+      "operation": "tn_pubr_prkplce_info_api",
+      "error": "RemoteDisconnected",
+      "total": 1,
+      "seen": 0,
+      "kept": 0
+    },
+    "lots_kotsa": {
+      "operation": "PrkSttusInfo_v1",
+      "error": "HTTP 403: <?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<OpenAPI_ServiceResponse>\n<cmmMsgHeader>\n  <errMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</errMsg>\n  <returnAuthMsg>등록되지 않은 서비스키</returnAuthMsg>\n  <returnReasonCode>30</returnReasonCode>\n</cmmMsgHeader>\n</OpenAPI_ServiceResponse>\n",
+      "total": 1,
+      "seen": 0,
+      "kept": 0
+    }
+  }
+}

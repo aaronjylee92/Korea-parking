@@ -1,0 +1,98 @@
+// Decides what to say about a spot. Pure functions, no browser APIs. Points are [lat, lng].
+
+export const STATUS = {
+  zone: "Known no-parking zone",
+  lot: "Official parking here",
+  none: "No data, check the curb",
+};
+
+const M_PER_LAT = 110950;
+const MIN_BUFFER = 10; // metres; outlines and GPS are never exact, however confident the phone is
+const MAX_ACCURACY = 100; // beyond this a reading cannot tell one street from the next
+const LOT_RADIUS = 40; // lots are single points, so allow for their size
+const LOT_MAX_ACCURACY = 30;
+const BROAD_AREA = 200000; // m2; an outline this big covers a neighbourhood, not a street
+
+const mPerLng = (lat) => 111320 * Math.cos((lat * Math.PI) / 180);
+
+export function distance(a, b) {
+  return Math.hypot((a[0] - b[0]) * M_PER_LAT, (a[1] - b[1]) * mPerLng(a[0]));
+}
+
+// Even-odd across all rings, so a ring inside another is a hole.
+export function inside([lat, lng], rings) {
+  let hit = false;
+  for (const ring of rings) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [y1, x1] = ring[i];
+      const [y2, x2] = ring[j];
+      if (y1 > lat !== y2 > lat && lng < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) hit = !hit;
+    }
+  }
+  return hit;
+}
+
+export function distanceToZone(p, rings) {
+  if (inside(p, rings)) return 0;
+  const kx = mPerLng(p[0]);
+  let best = Infinity;
+  for (const ring of rings) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const ax = (ring[j][1] - p[1]) * kx;
+      const ay = (ring[j][0] - p[0]) * M_PER_LAT;
+      const dx = (ring[i][1] - p[1]) * kx - ax;
+      const dy = (ring[i][0] - p[0]) * M_PER_LAT - ay;
+      const len = dx * dx + dy * dy;
+      const t = len ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / len)) : 0;
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+  }
+  return best;
+}
+
+export function areaOf(ring) {
+  let sum = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    sum += ring[j][1] * ring[i][0] - ring[i][1] * ring[j][0];
+  }
+  return (Math.abs(sum) / 2) * M_PER_LAT * mPerLng(ring[0][0]);
+}
+
+export function nearbyLots(p, lots, count = 3) {
+  return lots
+    .map((lot) => ({ ...lot, metres: distance(p, lot.at) }))
+    .sort((a, b) => a.metres - b.metres)
+    .slice(0, count);
+}
+
+/**
+ * accuracy: radius in metres from the phone, or 0 for a spot picked on the map.
+ * Returns { status, reason, certain, zone, broad, lot, district }.
+ * A zone always wins over a lot; the lot is still returned so the screen can mention it.
+ * reason: "inside" | "edge" | "lot" | "rough" | "outside" | "unlisted"
+ */
+export function check(p, accuracy, { zones, lots, districts }) {
+  const district = districts.find((d) => inside(p, d.rings)) ?? null;
+  const result = { status: "none", reason: "unlisted", certain: false, zone: null, broad: false, lot: null, district };
+
+  if (!Number.isFinite(accuracy) || accuracy > MAX_ACCURACY) return { ...result, reason: "rough" };
+
+  const [closest] = nearbyLots(p, lots, 1);
+  const lot = closest && closest.metres <= LOT_RADIUS && accuracy <= LOT_MAX_ACCURACY ? closest : null;
+
+  const buffer = Math.max(accuracy, MIN_BUFFER);
+  const near = zones
+    .map((zone) => ({ zone, metres: distanceToZone(p, zone.rings), area: areaOf(zone.rings[0]) }))
+    .filter((z) => z.metres <= buffer)
+    // Closest first; inside several, a school zone (higher fines) then the most specific outline.
+    .sort((a, b) => a.metres - b.metres || (b.zone.kind === "school") - (a.zone.kind === "school") || a.area - b.area);
+  if (near.length) {
+    const { zone, metres, area } = near[0];
+    const certain = metres === 0;
+    return { ...result, status: "zone", reason: certain ? "inside" : "edge", certain, zone, broad: area > BROAD_AREA, lot };
+  }
+
+  if (!district) return { ...result, reason: "outside" };
+
+  return lot ? { ...result, status: "lot", reason: "lot", lot } : result;
+}
