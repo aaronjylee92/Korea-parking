@@ -6,6 +6,7 @@ no-parking zone in Gwangju Metropolitan City and lists nearby parking lots.
 It never says parking is allowed because data is missing. The curb and signs win.
 
 - `app/`: the site. Static files, no build step. Serve with `python3 -m http.server -d app`.
+- `app/store.js`: your notes and parked spot, saved only on the phone.
 - `app/logic.js`: decides the status. Tests: `npm test`.
 - `scripts/`: fetch zones from data.go.kr and convert them for the app.
 - `docs/phase1-data-audit.md`: what the data can and cannot support.
