@@ -148,5 +148,6 @@ Strict zones, 1 minute (Seo-gu's list): within 5 m of hydrants and corners, with
 
 The C-ITS API takes the key in the URL. A header key was rejected as missing.
 It is stored as a GitHub Actions secret. `.github/workflows/fetch-data.yml` fetches
-the data and commits only the results.. The key then never reaches the page or the repo. The
+the data and commits only the results, weekly once merged to `main`.
+The key then never reaches the page or the repo. The
 cost is that "live" spaces are only as fresh as the last scheduled run.
