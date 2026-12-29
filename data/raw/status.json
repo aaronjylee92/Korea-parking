@@ -1,5 +1,5 @@
 {
-  "fetched_at": "2026-12-29T03:02:38+00:00",
+  "fetched_at": "2026-12-29T06:36:42+00:00",
   "calls": {
     "parking_zones": {
       "operation": "getParkingZone",
@@ -27,14 +27,14 @@
     },
     "lots_national": {
       "operation": "tn_pubr_prkplce_info_api",
-      "error": "RemoteDisconnected",
+      "error": "HTTP 403: {\n  \"OpenAPI_ServiceResponse\": {\n    \"cmmMsgHeader\": {\n      \"errMsg\": \"SERVICE_KEY_IS_NOT_REGISTERED_ERROR\",\n      \"returnAuthMsg\": \"등록되지 않은 서비스키\",\n      \"returnReasonCode\": \"30\"\n    }\n  }\n}\n",
       "total": 1,
       "seen": 0,
       "kept": 0
     },
     "lots_kotsa": {
       "operation": "PrkSttusInfo_v1",
-      "error": "HTTP 403: <?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<OpenAPI_ServiceResponse>\n<cmmMsgHeader>\n  <errMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</errMsg>\n  <returnAuthMsg>등록되지 않은 서비스키</returnAuthMsg>\n  <returnReasonCode>30</returnReasonCode>\n</cmmMsgHeader>\n</OpenAPI_ServiceResponse>\n",
+      "error": "RemoteDisconnected",
       "total": 1,
       "seen": 0,
       "kept": 0
