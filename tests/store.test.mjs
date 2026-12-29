@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addNote, clearParked, deleteNote, elapsed, getNotes, getParked, MAX_TEXT, notesNear, setParked } from "../app/store.js";
+import { addNote, clearParked, deleteNote, elapsed, exportNotes, getNotes, getParked, importNotes, MAX_TEXT, notesNear, setParked } from "../app/store.js";
 
 const memory = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -47,4 +47,17 @@ test("elapsed time reads naturally", () => {
   const m = 60000;
   assert.deepEqual([-5, 0, 5 * m, 60 * m, 72 * m, 1440 * m, 1565 * m].map(elapsed),
     ["just now", "just now", "5 min ago", "1 h ago", "1 h 12 min ago", "1 d ago", "1 d 2 h ago"]);
+});
+
+test("a backup restores once, and rejects other files", () => {
+  const a = memory(), b = memory();
+  addNote(a, { at, kind: "ok", text: "one" }, 1);
+  addNote(a, { at, kind: "fined" }, 2);
+  addNote(b, { at, kind: "ok", text: "mine" }, 3);
+  const file = exportNotes(a);
+  assert.equal(importNotes(b, file), 2);
+  assert.equal(importNotes(b, file), 0);
+  assert.deepEqual(getNotes(b).map((n) => [n.id, n.text]), [[1, "mine"], [2, "one"], [3, ""]]);
+  for (const bad of ["{", "[]", "null", '{"notes":[]}']) assert.equal(importNotes(b, bad), null);
+  assert.equal(importNotes({ ...memory(), setItem() { throw new Error("full"); } }, file), false);
 });

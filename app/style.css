@@ -82,3 +82,13 @@ li .go { color: var(--blue); font-weight: 600; white-space: nowrap; }
 details { margin-top: 16px; }
 summary { min-height: 44px; display: flex; align-items: center; color: var(--blue); font-weight: 600; cursor: pointer; }
 .terms { display: block; }
+input[type=search] {
+  width: 100%; min-height: 48px; margin-top: 6px; padding: 8px 12px; border: 1px solid var(--muted); border-radius: 10px;
+  background: var(--bg); color: var(--text); font: inherit; -webkit-appearance: none; appearance: none;
+}
+#filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+button.chip { width: auto; min-height: 44px; margin: 0; padding: 0 16px; border-radius: 22px; background: var(--idle-bg); color: var(--text); font-size: 15px; }
+button.chip[aria-pressed=true] { background: var(--blue); color: var(--on-blue); }
+h3 { font-size: 15px; margin: 14px 0 2px; }
+details p { margin: 0 0 8px; }
+ol { margin: 0; padding: 0; list-style: none; }

@@ -60,15 +60,47 @@
     <ul id="note-list"></ul>
     <p class="small">These are your own notes. They don't change the answer above.</p>
   </section>
-  <section id="lots" hidden>
-    <h2>Nearest listed lots</h2>
+  <section id="lots">
+    <h2 id="lots-title">Find parking</h2>
+    <input id="search" type="search" autocomplete="off" enterkeyhint="search" aria-label="Search lots by name or address" placeholder="Lot name or address, e.g. 대인시장">
+    <div id="filters" role="group" aria-label="Filters">
+      <button type="button" class="chip" data-filter="free" aria-pressed="false">Free</button>
+      <button type="button" class="chip" data-filter="street" aria-pressed="false">Street parking</button>
+      <button type="button" class="chip" data-filter="open" aria-pressed="false">Open now</button>
+    </div>
+    <p id="lots-empty" hidden></p>
     <ul id="lot-list"></ul>
-    <p class="small">Fees and hours come from the district lists and can be out of date. Check the sign. Live free spaces aren't available.</p>
+    <p class="small">Fees and hours come from the district lists and can be out of date. Open now doesn't know public holidays. Check the sign.</p>
   </section>
   <details id="unplaced" hidden>
     <summary>More street parking in Dong-gu, by address</summary>
     <p class="small">The district lists these without a map position, so the check above doesn't know about them. Open one in Naver Map to find it, then park only in marked bays.</p>
     <ul id="unplaced-list"></ul>
+  </details>
+  <details id="enforcement" hidden>
+    <summary id="enforcement-title"></summary>
+    <p id="enforcement-hours"></p>
+    <p class="small" id="enforcement-source"></p>
+    <p class="small">Cameras being off doesn't make parking legal. Patrol cars and residents can still report you.</p>
+    <div id="tickets">
+      <h3>Most ticketed places</h3>
+      <p class="small" id="tickets-dates"></p>
+      <ol id="ticket-list"></ol>
+    </div>
+    <div id="cameras">
+      <h3>Cameras and their hours</h3>
+      <ul id="camera-list"></ul>
+    </div>
+  </details>
+  <details id="backup">
+    <summary>Back up my notes</summary>
+    <p class="small">Notes live only on this phone, and deleting the app deletes them. Save a copy to Files now and then. It includes the exact places you noted, so share it with care.</p>
+    <div class="row">
+      <button id="backup-save" class="second" type="button">Save a copy</button>
+      <button id="backup-restore" class="second" type="button">Restore a copy</button>
+    </div>
+    <input id="backup-file" type="file" accept=".json,application/json" hidden>
+    <p id="backup-result" role="status"></p>
   </details>
   <section>
     <h2>Never stop here, mapped or not</h2>
