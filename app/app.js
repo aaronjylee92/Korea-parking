@@ -71,7 +71,8 @@ function render(point, accuracy, picked) {
     ...nearbyLots(point, data.lots).map((lot) => {
       const li = document.createElement("li");
       const a = document.createElement("a");
-      a.href = `https://map.kakao.com/link/to/${encodeURIComponent(lot.name.replaceAll(",", " "))},${lot.at[0]},${lot.at[1]}`;
+      // Naver takes longitude first. On iPhone this hands over to the Naver Map app.
+      a.href = `https://map.naver.com/p/directions/-/${lot.at[1]},${lot.at[0]},${encodeURIComponent(lot.name.replaceAll(",", " "))}/-/car`;
       a.target = "_blank";
       a.rel = "noopener";
       const text = document.createElement("span");
@@ -82,7 +83,7 @@ function render(point, accuracy, picked) {
       text.append(name, info);
       const go = document.createElement("span");
       go.className = "go";
-      go.textContent = "Directions";
+      go.textContent = "Naver Map";
       a.append(text, go);
       li.append(a);
       return li;

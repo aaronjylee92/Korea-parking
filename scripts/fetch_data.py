@@ -133,7 +133,7 @@ def main():
         status["calls"][name] = entry
         print(name, {k: v for k, v in entry.items() if k != "params"})
     for name, address, params, size in (
-        ("lots_national", LOTS, {"type": "json"}, 1000),
+        ("lots_national", LOTS, {"type": "json"}, 100),
         ("lots_kotsa", KOTSA + "PrkSttusInfo_v1", {"format": 2}, 1000),
     ):
         status["calls"][name] = fetch_pages(name, address, params, size)
