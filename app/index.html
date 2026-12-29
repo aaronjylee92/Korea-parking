@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gwangju Parking Check</title>
+<meta name="description" content="See whether you are in a known no-parking zone in Gwangju, and find parking nearby.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14181d" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Parking">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" role="application" aria-label="Map of no-parking zones and parking lots"></div>
+<main id="panel">
+  <div id="answer" data-status="idle" aria-live="polite">
+    <div id="sign" aria-hidden="true"></div>
+    <div>
+      <h1 id="title">Can I park here?</h1>
+      <p id="detail">Check your location against Gwangju's mapped no-parking zones.</p>
+    </div>
+  </div>
+  <p id="limited" hidden></p>
+  <button id="locate" type="button">Check my location</button>
+  <p id="hint">Or tap the map to check another spot.</p>
+  <section id="lots" hidden>
+    <h2>Nearest listed lots</h2>
+    <ul id="lot-list"></ul>
+    <p class="small">Only 9 lots are listed so far. Fees and free spaces aren't available yet.</p>
+  </section>
+  <section>
+    <h2>Never stop here, mapped or not</h2>
+    <p>Within 5 m of a hydrant or corner, within 10 m of a bus stop, or on a crosswalk or sidewalk.</p>
+  </section>
+  <p class="small" id="source"></p>
+</main>
+<script src="vendor/leaflet.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

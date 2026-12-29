@@ -1,9 +1,11 @@
 name: Fetch parking data
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "23 18 * * 0" # Mondays 03:23 in Korea; only runs from the default branch
   push:
-    branches: [claude/practical-hamilton-udrv07]
-    paths: [scripts/fetch_cits.py, .github/workflows/fetch-data.yml]
+    branches: [main, claude/practical-hamilton-udrv07]
+    paths: [scripts/**, .github/workflows/fetch-data.yml]
 permissions:
   contents: write
 concurrency: fetch-data
@@ -17,9 +19,13 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: python3 scripts/fetch_cits.py
+      - name: Build app data
+        run: python3 scripts/build_data.py
+      - name: Test before publishing
+        run: npm test
       - name: Save results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/raw
+          git add data/raw app/data
           git diff --cached --quiet || { git commit -m "Update raw parking data"; git push; }

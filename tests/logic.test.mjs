@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { areaOf, check, distance, distanceToZone, inside, nearbyLots } from "../app/logic.js";
+
+const read = (f) => JSON.parse(readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
+const M = 1 / 110950; // one metre of latitude
+const square = (lat, lng, d = 0.001) => [[lat, lng], [lat, lng + d], [lat + d, lng + d], [lat + d, lng]];
+const zone = (id, kind, ...rings) => ({ id, name: id, kind, rings });
+const world = {
+  zones: [zone("street", "enforcement", square(35.15, 126.85))],
+  lots: [{ id: "lot", name: "lot", at: [35.16, 126.86] }],
+  districts: [{ name: "Test-gu", limited: false, rings: [square(35.1, 126.8, 0.1)] }],
+};
+
+test("inside a zone is a certain no-parking result", () => {
+  const r = check([35.1505, 126.8505], 10, world);
+  assert.deepEqual([r.status, r.reason, r.certain, r.zone.id], ["zone", "inside", true, "street"]);
+});
+test("outside a zone but within GPS error still warns, and says it is uncertain", () => {
+  const p = [35.15 - 30 * M, 126.8505];
+  assert.deepEqual([check(p, 35, world).status, check(p, 35, world).certain], ["zone", false]);
+  assert.equal(check(p, 25, world).status, "none");
+});
+test("a perfect reading still gets a minimum buffer", () => {
+  assert.equal(check([35.15 - 8 * M, 126.8505], 1, world).reason, "edge");
+  assert.equal(check([35.15 - 12 * M, 126.8505], 1, world).reason, "unlisted");
+});
+test("poor or missing accuracy never gives a verdict", () => {
+  for (const a of [101, 5000, NaN, undefined, null]) {
+    assert.equal(check([35.1505, 126.8505], a, world).reason, "rough");
+  }
+});
+test("lot needs a close, accurate reading", () => {
+  assert.equal(check([35.16, 126.86], 10, world).status, "lot");
+  assert.equal(check([35.16, 126.86], 31, world).status, "none");
+  assert.equal(check([35.16 + 45 * M, 126.86], 10, world).status, "none");
+});
+test("a zone always beats a lot at the same spot", () => {
+  const w = { ...world, lots: [{ id: "x", at: [35.1505, 126.8505] }] };
+  const r = check([35.1505, 126.8505], 5, w);
+  assert.deepEqual([r.status, r.lot.id], ["zone", "x"]);
+});
+test("overlap: school zone first, then the smaller outline", () => {
+  const big = zone("big", "enforcement", square(35.149, 126.849, 0.02));
+  const p = [35.1505, 126.8505];
+  assert.equal(check(p, 5, { ...world, zones: [big, ...world.zones] }).zone.id, "street");
+  const school = zone("school", "school", square(35.149, 126.849, 0.02));
+  assert.equal(check(p, 5, { ...world, zones: [...world.zones, school] }).zone.id, "school");
+  assert.equal(check([35.16, 126.86], 5, { ...world, zones: [big] }).broad, true);
+});
+test("holes are not part of a zone", () => {
+  const rings = [square(35.15, 126.85, 0.01), square(35.153, 126.853, 0.004)];
+  assert.equal(inside([35.151, 126.851], rings), true);
+  assert.equal(inside([35.155, 126.855], rings), false);
+  assert.ok(distanceToZone([35.155, 126.855], rings) > 100);
+});
+test("outside Gwangju says so", () => {
+  assert.equal(check([37.5665, 126.978], 10, world).reason, "outside");
+});
+test("distance is right to within 1%", () => {
+  // Gwangju station to Gwangju Songjeong station, about 11.2 km by haversine
+  const h = (a, b) => {
+    const r = Math.PI / 180, s = Math.sin(((b[0] - a[0]) * r) / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(((b[1] - a[1]) * r) / 2) ** 2;
+    return 2 * 6371000 * Math.asin(Math.sqrt(s));
+  };
+  const a = [35.1653, 126.9093], b = [35.1376, 126.7911];
+  assert.ok(Math.abs(distance(a, b) / h(a, b) - 1) < 0.01);
+});
+
+// Shipped data
+const real = { ...read("zones"), districts: read("districts") };
+test("shipped data is complete and lies in Gwangju", () => {
+  assert.ok(real.zones.filter((z) => z.kind === "enforcement").length >= 250);
+  assert.ok(real.zones.filter((z) => z.kind === "school").length >= 400);
+  assert.equal(real.districts.length, 5);
+  for (const z of real.zones) for (const r of z.rings) for (const [lat, lng] of r) {
+    assert.ok(lat > 35 && lat < 35.3 && lng > 126.6 && lng < 127.1, z.name);
+  }
+});
+test("every shipped zone is found from its own edge, and never reported as parking", () => {
+  for (const z of real.zones) for (const ring of z.rings) {
+    assert.equal(check(ring[0], 5, real).status, "zone", z.name);
+  }
+});
+test("districts resolve known places; coverage limits are flagged", () => {
+  const at = (p) => check(p, 10, real).district;
+  assert.deepEqual([at([35.1595, 126.8526]).name, at([35.1595, 126.8526]).limited], ["Seo-gu", true]); // City Hall
+  assert.deepEqual([at([35.1376, 126.7911]).name, at([35.1376, 126.7911]).limited], ["Gwangsan-gu", false]); // Songjeong station
+  assert.equal(at([35.1469, 126.9198]).name, "Dong-gu"); // Asia Culture Center
+});
+test("nearest lots are sorted", () => {
+  const m = nearbyLots([35.15, 126.88], real.lots).map((l) => l.metres);
+  assert.equal(m.length, 3);
+  assert.deepEqual(m, [...m].sort((a, b) => a - b));
+  assert.ok(areaOf(square(35.15, 126.85)) > 9000);
+});
