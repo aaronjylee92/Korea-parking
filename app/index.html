@@ -29,6 +29,37 @@
   <p id="limited" hidden></p>
   <button id="locate" type="button">Check my location</button>
   <p id="hint">Or tap the map to check another spot.</p>
+  <div id="actions" hidden>
+    <button id="park" class="second" type="button">I parked here</button>
+    <button id="note" class="second" type="button">Add a note</button>
+  </div>
+  <p id="problem" role="alert" hidden></p>
+  <form id="note-form" hidden>
+    <fieldset>
+      <legend>What happened here?</legend>
+      <label><input type="radio" name="kind" value="ok" required> Parked fine</label>
+      <label><input type="radio" name="kind" value="fined"> Got fined</label>
+    </fieldset>
+    <label for="note-text">Details (optional)</label>
+    <input id="note-text" type="text" maxlength="200" autocomplete="off" placeholder="e.g. Sunday, no yellow line">
+    <div class="row">
+      <button type="submit">Save note</button>
+      <button id="note-cancel" class="second" type="button">Cancel</button>
+    </div>
+  </form>
+  <section id="parked" hidden>
+    <h2>Your car</h2>
+    <p id="parked-info"></p>
+    <div class="row">
+      <a id="parked-walk" class="button second" target="_blank" rel="noopener">Walk back in Naver Map</a>
+      <button id="parked-clear" class="second" type="button">I've left</button>
+    </div>
+  </section>
+  <section id="notes" hidden>
+    <h2>Your notes here</h2>
+    <ul id="note-list"></ul>
+    <p class="small">These are your own notes. They don't change the answer above.</p>
+  </section>
   <section id="lots" hidden>
     <h2>Nearest listed lots</h2>
     <ul id="lot-list"></ul>

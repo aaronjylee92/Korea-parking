@@ -1,4 +1,5 @@
 import { STATUS, check, distance, nearbyLots } from "./logic.js";
+import { KINDS, addNote, clearParked, deleteNote, elapsed, getNotes, getParked, notesNear, setParked } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
 const RED = "#c8202f";
@@ -18,6 +19,10 @@ let watchId = null;
 let following = false;
 let marker;
 let halo;
+let current = null; // the spot on screen: { point, picked }
+let noteAt = null; // fixed when the form opens, so walking away does not move the note
+let carMarker = null;
+const noteLayer = L.layerGroup();
 
 const map = L.map("map", { zoomControl: false }).setView(GWANGJU, 12);
 map.attributionControl.setPrefix(false);
@@ -38,6 +43,105 @@ function show(status, title, detail) {
 function clearResult() {
   $("limited").hidden = true;
   $("lots").hidden = true;
+  $("notes").hidden = true;
+  $("actions").hidden = true;
+  $("problem").hidden = true;
+  current = null;
+  renderParked(); // drops the distance, which is no longer known
+}
+
+// Safari can throw just for touching localStorage when storage is blocked.
+const storage = (() => { try { return window.localStorage; } catch { return null; } })();
+const day = (time) => new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+function saved(ok) {
+  $("problem").hidden = ok;
+  if (!ok) $("problem").textContent = "Couldn't save. This phone is blocking storage or is full.";
+  else navigator.storage?.persist?.().catch(() => {});
+  return ok;
+}
+
+function renderParked() {
+  const car = getParked(storage);
+  $("parked").hidden = !car;
+  carMarker?.remove();
+  carMarker = null;
+  if (!car) return;
+  const away = current && !current.picked ? distance(current.point, car.at) : null;
+  const where = away === null ? "" : away < 20 ? " You're right by it." : ` It's ${metres(away)} away.`;
+  $("parked-info").textContent = `Parked ${elapsed(Date.now() - car.time)}.${where}`;
+  $("parked-walk").href = `https://map.naver.com/p/directions/-/${car.at[1]},${car.at[0]},My%20car/-/walk`;
+  carMarker = L.marker(car.at, { interactive: false, keyboard: false, icon: L.divIcon({ className: "", iconSize: [34, 24], html: '<svg viewBox="0 0 34 24" width="34" height="24"><path d="M3 12l5-9h18l5 9v9H3z" fill="#171b20" stroke="#fff" stroke-width="2"/><circle cx="9" cy="16" r="2.5" fill="#fff"/><circle cx="25" cy="16" r="2.5" fill="#fff"/></svg>' }) }).addTo(map);
+}
+
+function renderNotes() {
+  const notes = getNotes(storage);
+  noteLayer.clearLayers();
+  for (const n of notes) {
+    L.circleMarker(n.at, { radius: 7, color: "#fff", weight: 2, fillColor: n.kind === "ok" ? "#1b7f4b" : RED, fillOpacity: 1, interactive: false }).addTo(noteLayer);
+  }
+  const near = current ? notesNear(current.point, notes) : [];
+  $("notes").hidden = !near.length;
+  $("note-list").replaceChildren(
+    ...near.map((n) => {
+      const li = document.createElement("li");
+      const text = document.createElement("span");
+      const kind = document.createElement("strong");
+      kind.textContent = KINDS[n.kind];
+      const info = document.createElement("span");
+      info.textContent = [day(n.time), n.text].filter(Boolean).join(": ");
+      text.append(kind, info);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "second";
+      remove.textContent = "Delete";
+      remove.setAttribute("aria-label", `Delete note from ${day(n.time)}`);
+      remove.addEventListener("click", () => {
+        if (confirm("Delete this note?") && saved(deleteNote(storage, n.id))) renderNotes();
+      });
+      li.append(text, remove);
+      return li;
+    }),
+  );
+}
+
+function closeForm() {
+  noteAt = null;
+  $("note-form").reset();
+  $("note-form").hidden = true;
+  $("actions").hidden = !current;
+}
+
+function setUpNotesAndCar() {
+  noteLayer.addTo(map);
+  $("park").addEventListener("click", () => {
+    if (getParked(storage) && !confirm("Replace your saved parking spot?")) return;
+    if (saved(setParked(storage, current.point))) {
+      renderParked();
+      $("parked").scrollIntoView({ block: "nearest" });
+    }
+  });
+  $("parked-clear").addEventListener("click", () => {
+    if (saved(clearParked(storage))) renderParked();
+  });
+  $("note").addEventListener("click", () => {
+    noteAt = current.point;
+    $("actions").hidden = true;
+    $("note-form").hidden = false;
+    $("note-form").scrollIntoView({ block: "nearest" });
+  });
+  $("note-cancel").addEventListener("click", closeForm);
+  $("note-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const form = new FormData(e.target);
+    if (saved(addNote(storage, { at: noteAt, kind: form.get("kind"), text: $("note-text").value }))) {
+      closeForm();
+      renderNotes();
+    }
+  });
+  setInterval(renderParked, 60000);
+  renderParked();
+  renderNotes();
 }
 
 function describe(r, accuracy, picked) {
@@ -57,6 +161,7 @@ function describe(r, accuracy, picked) {
 
 function render(point, accuracy, picked) {
   const r = check(point, accuracy, data);
+  current = { point, picked };
   show(r.status, STATUS[r.status], describe(r, accuracy, picked));
 
   if (r.status === "zone" && r.lot) {
@@ -89,6 +194,11 @@ function render(point, accuracy, picked) {
       return li;
     }),
   );
+
+  // Too rough to be worth saving.
+  $("actions").hidden = r.reason === "rough" || noteAt !== null;
+  renderParked();
+  renderNotes();
 
   marker ??= L.circleMarker(point, { radius: 8, color: "#fff", weight: 3, fillColor: "#171b20", fillOpacity: 1, interactive: false }).addTo(map);
   marker.setLatLng(point).bringToFront();
@@ -124,12 +234,14 @@ function locate() {
       }
     },
     (error) => {
-      stopWatching();
-      clearResult();
       const denied = error.code === error.PERMISSION_DENIED;
+      // A lost signal often comes back, so only a refusal ends the watch.
+      if (denied) stopWatching();
+      $("locate").disabled = false;
+      clearResult();
       show("idle", denied ? "Location is turned off" : "Couldn't find you", denied
         ? "Allow it in iPhone Settings → Privacy & Security → Location Services → Safari Websites, then try again. Or tap the map to check a spot."
-        : "Move into the open and try again, or tap the map to check a spot.");
+        : "Still trying. Move into the open, or tap the map to check a spot.");
     },
     { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
   );
@@ -163,9 +275,10 @@ async function start() {
   for (const lot of data.lots) {
     L.marker(lot.at, { interactive: false, keyboard: false, icon: L.divIcon({ className: "", iconSize: [24, 24], html: `<svg viewBox="0 0 60 60" width="24" height="24">${SIGNS.lot}</svg>` }) }).addTo(map);
   }
-  const fetched = new Date(`${data.fetched}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const fetched = day(`${data.fetched}T00:00:00`);
   $("source").textContent = `Zones: Gwangju C-ITS via data.go.kr, downloaded ${fetched}. The city doesn't date its enforcement zones; school zones are from ${data.schoolYear}. Red is enforcement, brown is school. Your location is checked on this phone and never sent to us. The curb and signs always win.`;
 
+  setUpNotesAndCar();
   $("locate").disabled = false;
   $("locate").addEventListener("click", locate);
   map.on("click", (e) => {
