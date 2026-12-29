@@ -1,0 +1,29 @@
+{
+  "fetched_at": "2026-12-29T02:49:59+00:00",
+  "calls": {
+    "parking_zones": {
+      "operation": "getParkingZone",
+      "params": {},
+      "bytes": 112435
+    },
+    "school_zones": {
+      "operation": "getSchoolZone",
+      "params": {
+        "offerDate": "20261228"
+      },
+      "bytes": 55
+    },
+    "school_zones_20211231": {
+      "operation": "getSchoolZone",
+      "params": {
+        "offerDate": "20211231"
+      },
+      "bytes": 237277
+    },
+    "parking_spaces": {
+      "operation": "getFreeParkingSpace",
+      "params": {},
+      "bytes": 2184
+    }
+  }
+}
