@@ -28,6 +28,29 @@ export function addNote(storage, { at, kind, text = "" }, time = Date.now()) {
 export function deleteNote(storage, id) {
   return write(storage, "notes", getNotes(storage).filter((n) => n.id !== id));
 }
+export function exportNotes(storage) {
+  return JSON.stringify({ app: "gwangju-parking", version: 1, notes: getNotes(storage) }, null, 1);
+}
+/** Adds notes from a backup, skipping ones already here. Returns how many were added, or null if it isn't a backup, or false if saving failed. */
+export function importNotes(storage, text) {
+  let backup;
+  try { backup = JSON.parse(text); } catch { return null; }
+  if (backup?.app !== "gwangju-parking" || !Array.isArray(backup.notes)) return null;
+  const notes = getNotes(storage);
+  const key = (n) => JSON.stringify([n.at, n.kind, n.text, n.time]);
+  const known = new Set(notes.map(key));
+  let id = Math.max(0, ...notes.map((n) => n.id || 0));
+  let added = 0;
+  for (const { at, kind, text: words, time } of backup.notes.filter(validNote)) {
+    const note = { id: id + 1, at, kind, text: words.slice(0, MAX_TEXT), time };
+    if (known.has(key(note))) continue;
+    known.add(key(note));
+    notes.push(note);
+    id++;
+    added++;
+  }
+  return !added || write(storage, "notes", notes) ? added : false;
+}
 export function notesNear(point, notes) {
   return notes
     .map((n) => ({ ...n, metres: distance(point, n.at) }))

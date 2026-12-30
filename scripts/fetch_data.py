@@ -8,6 +8,7 @@ import datetime
 import json
 import os
 import pathlib
+import signal
 import sys
 import time
 import urllib.error
@@ -19,6 +20,8 @@ LOTS = "https://api.data.go.kr/openapi/tn_pubr_prkplce_info_api"
 # The list files Gwangju under its post-merger name; the old name returns nothing.
 DISTRICTS = ["전남광주통합특별시 " + d for d in ("동구", "서구", "남구", "북구", "광산구")]
 PAGE = 500
+BUDGET = 300  # seconds; the job is cancelled at 10 minutes, and then nothing at all is saved
+START = time.monotonic()
 OUT = pathlib.Path("data/raw")
 KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
 KEY_DECODED = urllib.parse.unquote(KEY)
@@ -32,14 +35,22 @@ def redact(text):
     return text
 
 
+def give_up(signum, frame):
+    raise TimeoutError
+
+
 def fetch(address, params):
     url = address + "?serviceKey=" + KEY_ENCODED
     if params:
         url += "&" + urllib.parse.urlencode(params)
     error = "not attempted"
     for attempt in range(4):
+        if time.monotonic() - START > BUDGET:
+            return None, f"out of time, last error: {error}"
         if attempt:
             time.sleep(3 * attempt)
+        # The socket timeout restarts with every byte, so a server that trickles needs a hard stop too.
+        signal.alarm(45)
         try:
             request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(request, timeout=30) as response:
@@ -49,6 +60,8 @@ def fetch(address, params):
             error = f"HTTP {e.code}: {body}"
         except Exception as e:  # the message could contain the URL, so keep the type only
             error = type(e).__name__
+        finally:
+            signal.alarm(0)
     return None, error
 
 
@@ -75,6 +88,7 @@ def fetch_lots(district):
 def main():
     if not KEY:
         sys.exit("DATA_GO_KR_KEY is empty or not set")
+    signal.signal(signal.SIGALRM, give_up)
     OUT.mkdir(parents=True, exist_ok=True)
     now = datetime.datetime.now(datetime.timezone.utc)
     yesterday = (now - datetime.timedelta(days=1)).strftime("%Y%m%d")

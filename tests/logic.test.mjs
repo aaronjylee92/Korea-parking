@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { areaOf, check, distance, distanceToZone, feeText, hoursText, inside, nearbyLots } from "../app/logic.js";
+import { areaOf, besideText, check, distance, distanceToZone, feeText, findLots, hoursText, inside, kindText, mappedLots, nearbyLots, openNow } from "../app/logic.js";
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
 const M = 1 / 110950; // one metre of latitude
@@ -123,4 +123,54 @@ test("standing in the road 30 m from any real lot is never official parking", ()
     const others = real.lots.some((o) => o.public && distance(p, o.at) <= 25);
     if (!others) assert.notEqual(check(p, 5, real).status, "lot", l.name);
   }
+});
+
+test("bus stops and hydrants count as no-parking, only when close", () => {
+  const w = { zones: [], lots: [], districts: real.districts, places: { stops: [[35.16, 126.86]], hydrants: [[35.17, 126.86]] } };
+  const north = (lat, m) => [lat + m / 110950, 126.86];
+  const at = (p) => { const r = check(p, 5, w); return [r.status, r.reason, r.hazard?.kind]; };
+  assert.deepEqual(at(north(35.16, 18)), ["zone", "hazard", "stop"]);
+  assert.deepEqual(at(north(35.16, 22)), ["none", "unlisted", undefined]);
+  assert.deepEqual(at(north(35.17, 13)), ["zone", "hazard", "hydrant"]);
+  assert.deepEqual(at(north(35.17, 17)), ["none", "unlisted", undefined]);
+  const lot = { ...w, lots: [{ name: "lot", public: true, at: [35.16, 126.86] }] };
+  assert.equal(check([35.16, 126.86], 5, lot).status, "zone");
+});
+test("open now uses Korean time and the right day", () => {
+  const lot = { hours: [["08:00", "22:00"], ["09:00", "18:00"], ["22:00", "02:00"]] };
+  const at = (iso) => openNow(lot, Date.parse(`${iso}+09:00`));
+  assert.deepEqual(["2026-12-28T07:59", "2026-12-28T08:00", "2026-12-26T19:00", "2026-12-27T23:00", "2026-12-27T01:00", "2026-12-27T12:00"].map(at), [false, true, false, true, true, false]);
+  assert.equal(openNow({}), null);
+});
+test("search and filters combine", () => {
+  const all = [["00:00", "23:59"], ["00:00", "23:59"], ["00:00", "23:59"]];
+  const lots = [
+    { name: "대인시장 주차장", address: "대인동 1", cost: "free", street: true, hours: all, at: [35.15, 126.91] },
+    { name: "궁동 주차장", address: "궁동 2", cost: "paid", street: false, at: [35.16, 126.92] },
+  ];
+  const names = (o) => findLots(lots, o).map((l) => l.name[0]);
+  assert.deepEqual(names({ query: "대인 시장" }), ["대"]);
+  assert.deepEqual(names({ query: "궁동".normalize("NFD") }), ["궁"]);
+  assert.deepEqual(names({ query: "궁동", free: true }), []);
+  assert.deepEqual(names({ open: true }), ["대"]);
+  assert.deepEqual(names({ point: [35.16, 126.92] }), ["궁", "대"]);
+});
+
+test("lots with past tickets at their own address carry a warning", () => {
+  const lot = { at: [35.1, 126.8], street: false };
+  assert.match(besideText(lot, { "35.1,126.8": [94, "2022", "2023"] }), /94 tickets .* 2022–2023, so stay fully inside the lot/);
+  assert.equal(besideText(lot, {}), "");
+  assert.equal(besideText(lot, undefined), "");
+  const { beside } = JSON.parse(readFileSync(new URL("../app/data/enforcement.json", import.meta.url)));
+  assert.ok(real.lots.filter((l) => besideText(l, beside)).length >= 8);
+});
+
+test("OpenStreetMap places are listed but never answer official parking", () => {
+  const lots = mappedLots(read("osm").places);
+  assert.ok(lots.length > 1000);
+  for (const lot of lots.filter((_, i) => i % 10 === 0)) assert.notEqual(check(lot.at, 5, { ...real, lots }).status, "lot");
+  assert.equal(findLots(lots, { official: true }).length, 0);
+  assert.equal(kindText(mappedLots([{ at: [35, 126], access: "" }])[0]), "may be private");
+  assert.match(kindText({ mapped: true, access: "customers" }), /customers/);
+  assert.equal(kindText({ public: true }), "public lot");
 });

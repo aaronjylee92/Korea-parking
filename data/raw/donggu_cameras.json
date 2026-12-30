@@ -1,0 +1,461 @@
+{
+ "source": "https://www.donggu.kr/menu.es?mid=a10406040500",
+ "updated": "2025-03-25",
+ "cameras": [
+  {
+   "name": "법원 앞 광장",
+   "address": "동명로 114",
+   "weekday": "08:00–19:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "살레시오여고 정문",
+   "address": "지산동 521-3",
+   "weekday": "07:30–09:00, 16:00–18:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "진주가구사거리 – 마사회, 계림 오거리방향",
+   "address": "구성로 249",
+   "weekday": "08:00–21:00",
+   "weekend": "08:00–21:00",
+   "lunch": "break"
+  },
+  {
+   "name": "진주가구사거리-동부소방서방향",
+   "address": "구성로 249",
+   "weekday": "08:00–09:30, 17:00–19:00",
+   "weekend": "off",
+   "lunch": "part"
+  },
+  {
+   "name": "진주가구사거리-그랜드센트럴 정문방향",
+   "address": "구성로 249",
+   "weekday": "08:00–09:30, 17:00–19:00",
+   "weekend": "08:00–19:00",
+   "lunch": "break"
+  },
+  {
+   "name": "황금주차빌딩 앞",
+   "address": "서석로 29-2",
+   "weekday": "08:00–23:00",
+   "weekend": "14:00–23:00",
+   "lunch": "break"
+  },
+  {
+   "name": "충장로1가 입구 인근",
+   "address": "충장로1가 9-9",
+   "weekday": "08:00–23:00",
+   "weekend": "14:00–23:00",
+   "lunch": "break"
+  },
+  {
+   "name": "웨딩의거리",
+   "address": "서석로 17",
+   "weekday": "08:00–23:00",
+   "weekend": "14:00–23:00",
+   "lunch": "break"
+  },
+  {
+   "name": "KT 앞(동구청 앞)",
+   "address": "서석동 41-9",
+   "weekday": "08:00–18:00",
+   "weekend": "off",
+   "lunch": "part"
+  },
+  {
+   "name": "구성로 대인시장(대인시장 부근)",
+   "address": "대인동 323-14",
+   "weekday": "08:00–18:00",
+   "weekend": "off",
+   "lunch": "part"
+  },
+  {
+   "name": "산수오거리~해주온천",
+   "address": "산수동 524-29",
+   "weekday": "08:00–18:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "전대병원 일방로 제1주차빌딩 앞",
+   "address": "백서로 153",
+   "weekday": "08:00–19:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "전대병원 일방로 홀짝제구간",
+   "address": "백서로 165",
+   "weekday": "08:00–19:30",
+   "weekend": "08:00–19:30",
+   "lunch": "break"
+  },
+  {
+   "name": "NC-wave 후문(충장동주민센터)",
+   "address": "구성로152번길 24 건너 NC웨이브쪽",
+   "weekday": "08:00–21:00",
+   "weekend": "14:00–21:00",
+   "lunch": "break"
+  },
+  {
+   "name": "중앙도서관 앞",
+   "address": "동명동 143-14",
+   "weekday": "08:00–21:00",
+   "weekend": "14:00–21:00",
+   "lunch": "part"
+  },
+  {
+   "name": "율곡초등학교 앞",
+   "address": "밤실로 142 두암그린파크 입구",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "충장치안센터 부근",
+   "address": "충장로3가 32-4",
+   "weekday": "08:00–21:00",
+   "weekend": "14:00–21:00",
+   "lunch": "on"
+  },
+  {
+   "name": "민주화운동 기록관",
+   "address": "금남로3가 3-5",
+   "weekday": "08:00–21:00",
+   "weekend": "14:00–21:00",
+   "lunch": "on"
+  },
+  {
+   "name": "학운동 성당 앞(의재로2)",
+   "address": "학동 731-22",
+   "weekday": "08:00–21:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "청소년수련관 입구(의재로1)",
+   "address": "의재로 60",
+   "weekday": "08:00–21:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "산장입구사거리",
+   "address": "계림동 85-23",
+   "weekday": "08:00–21:00",
+   "weekend": "off",
+   "lunch": "part"
+  },
+  {
+   "name": "동산초 후문 맞은편",
+   "address": "지산동 724-1",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "남광주시장 천변우로",
+   "address": "학동 998",
+   "weekday": "07:00–21:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "금호장례식장 맞은편",
+   "address": "학동 870-12",
+   "weekday": "08:00–21:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "문화전당 부설주차장",
+   "address": "장동 86-7",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "전대병원 응급실 앞",
+   "address": "학동 55-75",
+   "weekday": "08:00–21:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "용산동 모아엘가 사거리",
+   "address": "용산동 667",
+   "weekday": "08:00–09:30, 17:00–19:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "용산초등학교",
+   "address": "용산동 649-49",
+   "weekday": "08:00–21:00",
+   "weekend": "off",
+   "lunch": "part"
+  },
+  {
+   "name": "남초등학교",
+   "address": "소태동 575-2",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "그랜드센트럴 2문 입구 옆",
+   "address": "경양로 234 그랜드센트롤",
+   "weekday": "08:00–21:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "그랜드센트럴 101동 앞",
+   "address": "경양로 234 그랜드센트롤",
+   "weekday": "08:00–09:30, 17:00–19:00",
+   "weekend": "08:00–19:00",
+   "lunch": "part"
+  },
+  {
+   "name": "동부소방서 사거리",
+   "address": "제봉로 208",
+   "weekday": "08:00–21:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "두산위브더파크(계림2동주민센터)",
+   "address": "계림동 195-3",
+   "weekday": "08:00–21:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "산수초등학교",
+   "address": "산수동 549-52",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "명지로드힐 1",
+   "address": "밤실로82번길 8-7",
+   "weekday": "08:00–09:30, 17:00–19:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "명지로드힐 2",
+   "address": "밤실로82번길 8-7",
+   "weekday": "08:00–09:30, 17:00–19:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "산수시장 홀짝제",
+   "address": "경양로 374-5",
+   "weekday": "08:00–21:00",
+   "weekend": "08:00–21:00",
+   "lunch": "break"
+  },
+  {
+   "name": "동명동(참마트)-서석새마을금고",
+   "address": "동명동 140-13",
+   "weekday": "07:30–09:30, 17:00–19:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "동명동(참마트)-조대-아이플렉스일방로",
+   "address": "동명동 140-14",
+   "weekday": "08:00–21:00",
+   "weekend": "14:00–21:00",
+   "lunch": "part"
+  },
+  {
+   "name": "동명동(장동투썸플레이스)",
+   "address": "장동 58-65",
+   "weekday": "08:00–21:00",
+   "weekend": "14:00–21:00",
+   "lunch": "on"
+  },
+  {
+   "name": "동명동(ALCC학원)",
+   "address": "동명동 143-57",
+   "weekday": "08:00–21:00",
+   "weekend": "14:00–21:00",
+   "lunch": "on"
+  },
+  {
+   "name": "동명동(창억떡집)",
+   "address": "동명동 80-15",
+   "weekday": "08:00–21:00",
+   "weekend": "14:00–21:00",
+   "lunch": "on"
+  },
+  {
+   "name": "충장동(무등빌딩) - 대로방향",
+   "address": "금남로2가 20-2",
+   "weekday": "08:00–21:00",
+   "weekend": "14:00–21:00",
+   "lunch": "on"
+  },
+  {
+   "name": "충장동(무등빌딩) - 우체국방향",
+   "address": "금남로2가 20-2",
+   "weekday": "10:00–21:00",
+   "weekend": "14:00–21:00",
+   "lunch": "on"
+  },
+  {
+   "name": "충장동(무등빌딩) - 동부서방향",
+   "address": "금남로2가 20-2",
+   "weekday": "10:00–21:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "무등중입구 삼거리 - 무등중입구방향",
+   "address": "소태동 684-4",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "무등중입구 삼거리 - 남문로,대아아파트방향",
+   "address": "소태동 684-4",
+   "weekday": "08:00–19:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "대아아파트 사거리 - 대아아파트방향",
+   "address": "소태동 445-1",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "대아아파트 사거리 - 남문로 방향",
+   "address": "소태동 445-1",
+   "weekday": "08:00–19:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "중앙초등학교 - 동부경찰서, 전남여고, 학생예술누리터 방향",
+   "address": "궁동 61-4",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "동산초등학교 정문",
+   "address": "지산동 691-25",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "장원초등학교 - 장원초, 법원어린이집 방향",
+   "address": "산수동 62-3",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "장원초등학교 - 해주온천, 광신프로그레스 정문 방향",
+   "address": "산수동 62-3",
+   "weekday": "08:00–18:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "학운초등학교",
+   "address": "운림동 686-5",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "지한초등학교",
+   "address": "내남동 857-26",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "on"
+  },
+  {
+   "name": "두암타운사거리 보행섬",
+   "address": "밤실로 147",
+   "weekday": "08:00–20:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "두암타운사거리 농협앞",
+   "address": "갈마로 56",
+   "weekday": "07:00–19:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "무등중학교 뒤편",
+   "address": "소태동 617-10",
+   "weekday": "08:30–21:00",
+   "weekend": "on",
+   "lunch": "on"
+  },
+  {
+   "name": "수기동 유탑유블레스",
+   "address": "호남동 1-3",
+   "weekday": "08:00–21:00",
+   "weekend": "14:00–21:00",
+   "lunch": "break"
+  },
+  {
+   "name": "동명교회",
+   "address": "동명동 68-45",
+   "weekday": "08:00–21:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "계림동 아이파크(교육대 건너편)",
+   "address": "계림동 1867",
+   "weekday": "08:00–21:00",
+   "weekend": "08:00–21:00",
+   "lunch": "on"
+  },
+  {
+   "name": "계림동 아이파크(102동 앞)",
+   "address": "계림동 1619",
+   "weekday": "07:00–19:00",
+   "weekend": "off",
+   "lunch": "break"
+  },
+  {
+   "name": "비테라인테라스",
+   "address": "금동 153",
+   "weekday": "08:00–21:00",
+   "weekend": "08:00–21:00",
+   "lunch": "break"
+  },
+  {
+   "name": "엘시그니처",
+   "address": "금남로5가 42-6",
+   "weekday": "08:00–21:00",
+   "weekend": "08:00–21:00",
+   "lunch": "break"
+  },
+  {
+   "name": "디아르떼",
+   "address": "서석동 70",
+   "weekday": "08:00–21:00",
+   "weekend": "08:00–21:00",
+   "lunch": "break"
+  }
+ ]
+}

@@ -66,7 +66,7 @@ section p { margin: 0; }
 .small { font-size: 13px; color: var(--muted); }
 #source { margin: 16px 0 0; }
 ul { list-style: none; margin: 0 0 6px; padding: 0; }
-li a {
+li a, button.lot {
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
   min-height: 48px; padding: 6px 0; color: inherit; text-decoration: none;
 }
@@ -82,3 +82,19 @@ li .go { color: var(--blue); font-weight: 600; white-space: nowrap; }
 details { margin-top: 16px; }
 summary { min-height: 44px; display: flex; align-items: center; color: var(--blue); font-weight: 600; cursor: pointer; }
 .terms { display: block; }
+input[type=search] {
+  width: 100%; min-height: 48px; margin-top: 6px; padding: 8px 12px; border: 1px solid var(--muted); border-radius: 10px;
+  background: var(--bg); color: var(--text); font: inherit; -webkit-appearance: none; appearance: none;
+}
+#filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+button.chip { width: auto; min-height: 44px; margin: 0; padding: 0 16px; border-radius: 22px; background: var(--idle-bg); color: var(--text); font-size: 15px; }
+button.chip[aria-pressed=true] { background: var(--blue); color: var(--on-blue); }
+h3 { font-size: 15px; margin: 14px 0 2px; }
+details p { margin: 0 0 8px; }
+ol { margin: 0; padding: 0; list-style: none; }
+button.lot { background: none; font-size: 16px; font-weight: 400; text-align: left; margin: 0; border-radius: 0; }
+#chosen { margin-bottom: 14px; padding: 14px; border: 2px solid var(--blue); border-radius: 12px; }
+#chosen h2 { font-size: 18px; overflow-wrap: anywhere; }
+#chosen p { margin: 0 0 4px; overflow-wrap: anywhere; }
+#chosen-naver { flex: 2; }
+.pin { border: 5px solid #1257b8; border-radius: 50%; box-shadow: 0 0 0 3px #fff, inset 0 0 0 3px #fff; }

@@ -11,6 +11,9 @@ const MIN_BUFFER = 10; // metres; outlines and GPS are never exact, however conf
 const MAX_ACCURACY = 100; // beyond this a reading cannot tell one street from the next
 const LOT_RADIUS = 25; // lots are single points; wider than this swallows the streets around them
 const LOT_MAX_ACCURACY = 30;
+const STOP_RULE = 10; // metres from a bus stop sign, by law
+const HYDRANT_RULE = 5;
+const POINT_SLACK = 10; // stops and hydrants are single points, and so is a phone
 const BROAD_AREA = 200000; // m2; an outline this big covers a neighbourhood, not a street
 
 const mPerLng = (lat) => 111320 * Math.cos((lat * Math.PI) / 180);
@@ -65,6 +68,52 @@ export function nearbyLots(p, lots, count = 3) {
     .slice(0, count);
 }
 
+/** true, false, or null when the list gives no hours. Hours are Korean time, whatever the phone is set to. */
+export function openNow({ hours }, now = Date.now()) {
+  if (!hours) return null;
+  const korea = new Date(now + 9 * 3600000);
+  const weekday = korea.getUTCDay();
+  const [open, close] = hours[weekday === 0 ? 2 : weekday === 6 ? 1 : 0];
+  const time = korea.toISOString().slice(11, 16);
+  return open <= close ? time >= open && time <= close : time >= open || time <= close;
+}
+
+const plain = (text) => text.normalize("NFC").toLowerCase().replace(/\s+/g, "");
+
+/** Lots matching a typed name or address and every chosen filter; nearest first when a point is known. */
+export function findLots(lots, { query = "", official = false, free = false, street = false, open = false, point = null, count = 3, now } = {}) {
+  const wanted = plain(query);
+  const found = lots.filter((l) =>
+    (!wanted || plain(`${l.name} ${l.address}`).includes(wanted)) &&
+    (!official || l.public) && (!free || l.cost === "free") && (!street || l.street) && (!open || openNow(l, now)));
+  return point ? nearbyLots(point, found, count) : found.slice(0, count);
+}
+
+const ROADSIDE = new Set(["street_side", "lane", "layby", "on_street"]);
+
+/** OpenStreetMap places as lots. `public` stays false, so they can never give the "Official parking here" answer. */
+export function mappedLots(places = []) {
+  return places.map((p) => ({
+    ...p, name: p.name || (ROADSIDE.has(p.type) ? "Unnamed roadside parking" : "Unnamed parking area"),
+    address: "", public: false, street: false, mapped: true,
+  }));
+}
+
+/** What sort of parking a lot is, in a few words. */
+export function kindText(lot) {
+  if (!lot.mapped) return lot.street ? "street parking" : lot.public ? "public lot" : "private lot";
+  if (/customers|destination/.test(lot.access)) return "for customers or visitors";
+  return /yes|permissive/.test(lot.access) ? "mapped as open to anyone" : "may be private";
+}
+
+/** A warning for lots whose own address appears in past ticket records. `beside` maps "lat,lng" to [count, from, to]. */
+export function besideText(lot, beside) {
+  const found = beside?.[lot.at.join()];
+  if (!found) return "";
+  const [count, from, to] = found;
+  return `Careful: ${count} tickets were recorded at this address in ${from === to ? from : `${from}–${to}`}, so stay fully inside the ${lot.street ? "marked bays" : "lot"}.`;
+}
+
 const won = (n) => `₩${n.toLocaleString("en-US")}`;
 
 export function feeText({ cost, fee }) {
@@ -87,13 +136,26 @@ export function hoursText({ hours }) {
 
 /**
  * accuracy: radius in metres from the phone, or 0 for a spot picked on the map.
- * Returns { status, reason, certain, zone, broad, lot, district }.
+ * Returns { status, reason, certain, zone, broad, hazard, lot, district }.
  * A zone always wins over a lot; the lot is still returned so the screen can mention it.
- * reason: "inside" | "edge" | "lot" | "rough" | "outside" | "unlisted"
+ * places: { stops, hydrants }, optional lists of points. hazard is the closest one in range.
+ * reason: "inside" | "edge" | "hazard" | "lot" | "rough" | "outside" | "unlisted"
  */
-export function check(p, accuracy, { zones, lots, districts }) {
+function closestHazard(p, { stops = [], hydrants = [] } = {}) {
+  let best = null;
+  for (const [kind, list, rule] of [["hydrant", hydrants, HYDRANT_RULE], ["stop", stops, STOP_RULE]]) {
+    for (const at of list) {
+      if (Math.abs(at[0] - p[0]) > 0.0003) continue; // about 33 m; skips most of the list cheaply
+      const metres = distance(p, at);
+      if (metres <= rule + POINT_SLACK && (!best || metres < best.metres)) best = { kind, metres };
+    }
+  }
+  return best;
+}
+
+export function check(p, accuracy, { zones, lots, districts, places }) {
   const district = districts.find((d) => inside(p, d.rings)) ?? null;
-  const result = { status: "none", reason: "unlisted", certain: false, zone: null, broad: false, lot: null, district };
+  const result = { status: "none", reason: "unlisted", certain: false, zone: null, broad: false, hazard: null, lot: null, district };
 
   if (!Number.isFinite(accuracy) || accuracy > MAX_ACCURACY) return { ...result, reason: "rough" };
 
@@ -107,13 +169,16 @@ export function check(p, accuracy, { zones, lots, districts }) {
     .filter((z) => z.metres <= buffer)
     // Closest first; inside several, a school zone (higher fines) then the most specific outline.
     .sort((a, b) => a.metres - b.metres || (b.zone.kind === "school") - (a.zone.kind === "school") || a.area - b.area);
+  const hazard = closestHazard(p, places);
   if (near.length) {
     const { zone, metres, area } = near[0];
     const certain = metres === 0;
-    return { ...result, status: "zone", reason: certain ? "inside" : "edge", certain, zone, broad: area > BROAD_AREA, lot };
+    return { ...result, status: "zone", reason: certain ? "inside" : "edge", certain, zone, broad: area > BROAD_AREA, hazard, lot };
   }
 
   if (!district) return { ...result, reason: "outside" };
+
+  if (hazard) return { ...result, status: "zone", reason: "hazard", hazard, lot };
 
   return lot ? { ...result, status: "lot", reason: "lot", lot } : result;
 }

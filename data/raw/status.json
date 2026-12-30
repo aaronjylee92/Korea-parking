@@ -1,5 +1,5 @@
 {
-  "fetched_at": "2026-12-29T07:40:59+00:00",
+  "fetched_at": "2026-12-30T11:16:41+00:00",
   "calls": {
     "parking_zones": {
       "operation": "getParkingZone",
@@ -9,7 +9,7 @@
     "school_zones": {
       "operation": "getSchoolZone",
       "params": {
-        "offerDate": "20261228"
+        "offerDate": "20261229"
       },
       "bytes": 55
     },
