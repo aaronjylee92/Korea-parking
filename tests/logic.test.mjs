@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { areaOf, besideText, check, distance, distanceToZone, feeText, findLots, hoursText, inside, kindText, mappedLots, nearbyLots, openNow } from "../app/logic.js";
+import { areaOf, besideText, check, distance, distanceToZone, feeText, cheapestLots, findLots, findPlaces, hoursText, inside, kindText, mappedLots, nearbyLots, openNow, priceText, stayCost } from "../app/logic.js";
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
 const M = 1 / 110950; // one metre of latitude
@@ -173,4 +173,33 @@ test("OpenStreetMap places are listed but never answer official parking", () => 
   assert.equal(kindText(mappedLots([{ at: [35, 126], access: "" }])[0]), "may be private");
   assert.match(kindText({ mapped: true, access: "customers" }), /customers/);
   assert.equal(kindText({ public: true }), "public lot");
+});
+
+test("destinations are found by name, English name, nickname and street address", () => {
+  const list = read("names");
+  const first = (text) => findPlaces(text, list, [35.16, 126.85]).places[0]?.name;
+  assert.equal(first("광주송정역"), "광주송정역");
+  assert.equal(first("광주 송정역"), "광주송정역");
+  assert.equal(first("전남대병원"), "전남대학교병원");
+  assert.match(first("Asia Culture Center"), /문화전당/);
+  assert.deepEqual([first("서구 내방로 111"), findPlaces("내방로 111", list).exact], ["내방로 111", true]);
+  assert.equal(findPlaces("내방로 99999", list).exact, false);
+  assert.equal(findPlaces("양동시장 없는지점", list).exact, false);
+  assert.deepEqual(findPlaces("ㅋㅋㅋㅋ", list).places, []);
+  assert.deepEqual(findPlaces("  ", list).places, []);
+});
+
+test("stay prices follow the listed rate, cap at the day pass, and stay unknown when unknown", () => {
+  const paid = { cost: "paid", fee: [30, 700, 15, 350, 8000] };
+  assert.deepEqual([10, 30, 31, 60, 120, 480].map((m) => stayCost(paid, m)), [700, 700, 1050, 1400, 2800, 8000]);
+  assert.equal(stayCost({ cost: "free", public: true }, 60), 0);
+  assert.equal(stayCost({ cost: "mixed" }, 60), null);
+  assert.equal(stayCost({ cost: "paid" }, 60), null);
+  assert.equal(stayCost({ mapped: true, access: "", cost: "free" }, 60), null);
+  assert.equal(stayCost({ mapped: true, access: "yes", cost: "free" }, 60), 0);
+  assert.deepEqual([priceText(0), priceText(2800)], ["Free", "About ₩2,800"]);
+  const at = (m) => [35.15 + m * M, 126.9];
+  const { known, unknown } = cheapestLots([35.15, 126.9], [{ ...paid, at: at(50) }, { cost: "free", at: at(400) }, { at: at(20) }, { cost: "free", at: at(2000) }], 60);
+  assert.deepEqual(known.map((l) => l.price), [0, 1400]);
+  assert.equal(unknown.length, 1);
 });

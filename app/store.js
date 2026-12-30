@@ -28,10 +28,29 @@ export function addNote(storage, { at, kind, text = "" }, time = Date.now()) {
 export function deleteNote(storage, id) {
   return write(storage, "notes", getNotes(storage).filter((n) => n.id !== id));
 }
-export function exportNotes(storage) {
-  return JSON.stringify({ app: "gwangju-parking", version: 1, notes: getNotes(storage) }, null, 1);
+const MARKS = ["saved", "hidden"];
+const validMark = (m) => m && validPoint(m.at) && typeof m.name === "string" && MARKS.includes(m.mark);
+// Map edits can nudge a place a little. Unnamed ones often sit side by side, so those must match closely.
+const sameLot = (a, b) => a.name === b.name && distance(a.at, b.at) < (a.name.startsWith("Unnamed") ? 8 : 30);
+
+/** Lots the user saved or hid: [{ at, name, mark: "saved" | "hidden" }]. */
+export function getMarks(storage) {
+  const marks = read(storage, "lots");
+  return Array.isArray(marks) ? marks.filter(validMark) : [];
 }
-/** Adds notes from a backup, skipping ones already here. Returns how many were added, or null if it isn't a backup, or false if saving failed. */
+export function markOf(lot, marks) {
+  return marks.find((m) => sameLot(m, lot))?.mark ?? null;
+}
+/** `mark` is "saved", "hidden" or null to clear it. */
+export function setMark(storage, { at, name }, mark) {
+  const others = getMarks(storage).filter((m) => !sameLot(m, { at, name }));
+  return write(storage, "lots", mark ? [...others, { at, name, mark }] : others);
+}
+
+export function exportNotes(storage) {
+  return JSON.stringify({ app: "gwangju-parking", version: 1, notes: getNotes(storage), lots: getMarks(storage) }, null, 1);
+}
+/** Adds notes and marked lots from a backup, skipping ones already here. Returns how many were added, or null if it isn't a backup, or false if saving failed. */
 export function importNotes(storage, text) {
   let backup;
   try { backup = JSON.parse(text); } catch { return null; }
@@ -49,7 +68,11 @@ export function importNotes(storage, text) {
     id++;
     added++;
   }
-  return !added || write(storage, "notes", notes) ? added : false;
+  if (added && !write(storage, "notes", notes)) return false;
+  const marks = getMarks(storage);
+  const fresh = (Array.isArray(backup.lots) ? backup.lots : []).filter(validMark).filter((m) => !markOf(m, marks)).map(({ at, name, mark }) => ({ at, name, mark }));
+  if (fresh.length && !write(storage, "lots", [...marks, ...fresh])) return false;
+  return added + fresh.length;
 }
 export function notesNear(point, notes) {
   return notes

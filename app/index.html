@@ -28,6 +28,11 @@
       <a id="chosen-naver" class="button" target="_blank" rel="noopener">Open Naver Map</a>
       <button id="chosen-close" class="second" type="button">Close</button>
     </div>
+    <div class="row">
+      <button id="chosen-save" class="second" type="button">Save</button>
+      <button id="chosen-hide" class="second" type="button">Hide</button>
+    </div>
+    <p id="chosen-problem" role="alert" hidden></p>
   </div>
   <div id="answer" data-status="idle" aria-live="polite">
     <div id="sign" aria-hidden="true"></div>
@@ -38,7 +43,13 @@
   </div>
   <p id="limited" hidden></p>
   <button id="locate" type="button">Check my location</button>
-  <p id="hint">Or tap the map to check another spot.</p>
+  <form id="going" role="search">
+    <input id="place" type="search" autocomplete="off" enterkeyhint="search" aria-label="Check a destination by name or address" placeholder="Or a destination, e.g. 광주송정역">
+    <button type="submit">Find</button>
+  </form>
+  <p id="place-info" class="small" role="status" hidden></p>
+  <ul id="place-list"></ul>
+  <p id="hint">You can also tap the map to check a spot.</p>
   <div id="actions" hidden>
     <button id="park" class="second" type="button">I parked here</button>
     <button id="note" class="second" type="button">Add a note</button>
@@ -75,10 +86,23 @@
     <input id="search" type="search" autocomplete="off" enterkeyhint="search" aria-label="Search lots by name or address" placeholder="Lot name or address, e.g. 대인시장">
     <div id="filters" role="group" aria-label="Filters">
       <button type="button" class="chip" data-filter="official" aria-pressed="false">Public lots</button>
+      <button type="button" class="chip" data-filter="saved" aria-pressed="false">Saved</button>
       <button type="button" class="chip" data-filter="free" aria-pressed="false">Free</button>
       <button type="button" class="chip" data-filter="street" aria-pressed="false">Street parking</button>
       <button type="button" class="chip" data-filter="open" aria-pressed="false">Open now</button>
     </div>
+    <label id="stay-row">Staying for
+      <select id="stay">
+        <option value="">any time, nearest first</option>
+        <option value="30">30 minutes, cheapest first</option>
+        <option value="60">1 hour, cheapest first</option>
+        <option value="120">2 hours, cheapest first</option>
+        <option value="180">3 hours, cheapest first</option>
+        <option value="300">5 hours, cheapest first</option>
+        <option value="480">8 hours, cheapest first</option>
+      </select>
+    </label>
+    <p id="stay-info" class="small" hidden></p>
     <p id="lots-empty" hidden></p>
     <ul id="lot-list"></ul>
     <p class="small">Tap a place to see it on the map. Places marked "may be private" are mapped by volunteers, not by the district. Fees and hours come from the district lists and can be out of date. Open now doesn't know public holidays. Check the sign.</p>
@@ -103,9 +127,13 @@
       <ul id="camera-list"></ul>
     </div>
   </details>
+  <details id="hidden-lots" hidden>
+    <summary id="hidden-title"></summary>
+    <ul id="hidden-list"></ul>
+  </details>
   <details id="backup">
-    <summary>Back up my notes</summary>
-    <p class="small">Notes live only on this phone, and deleting the app deletes them. Save a copy to Files now and then. It includes the exact places you noted, so share it with care.</p>
+    <summary>Back up my notes and places</summary>
+    <p class="small">Notes, saved places and hidden places live only on this phone, and deleting the app deletes them. Save a copy to Files now and then. It includes the exact places you noted or saved, so share it with care.</p>
     <div class="row">
       <button id="backup-save" class="second" type="button">Save a copy</button>
       <button id="backup-restore" class="second" type="button">Restore a copy</button>

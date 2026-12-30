@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addNote, clearParked, deleteNote, elapsed, exportNotes, getNotes, getParked, importNotes, MAX_TEXT, notesNear, setParked } from "../app/store.js";
+import { addNote, clearParked, deleteNote, elapsed, exportNotes, getMarks, getNotes, getParked, importNotes, markOf, MAX_TEXT, notesNear, setMark, setParked } from "../app/store.js";
 
 const memory = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -60,4 +60,23 @@ test("a backup restores once, and rejects other files", () => {
   assert.deepEqual(getNotes(b).map((n) => [n.id, n.text]), [[1, "mine"], [2, "one"], [3, ""]]);
   for (const bad of ["{", "[]", "null", '{"notes":[]}']) assert.equal(importNotes(b, bad), null);
   assert.equal(importNotes({ ...memory(), setItem() { throw new Error("full"); } }, file), false);
+});
+
+test("lots can be saved, hidden, cleared and restored from a backup", () => {
+  const s = memory();
+  const lot = { at, name: "Lot" };
+  assert.ok(setMark(s, lot, "saved"));
+  assert.ok(setMark(s, lot, "hidden"));
+  assert.deepEqual(getMarks(s), [{ ...lot, mark: "hidden" }]);
+  assert.equal(markOf({ name: "Lot", at: [35.1501, 126.88] }, getMarks(s)), "hidden");
+  assert.equal(markOf({ name: "Other", at }, getMarks(s)), null);
+  const unnamed = { at, name: "Unnamed parking area" };
+  assert.equal(markOf({ ...unnamed, at: [35.1501, 126.88] }, [{ ...unnamed, mark: "saved" }]), null);
+  const fresh = memory();
+  assert.equal(importNotes(fresh, exportNotes(s)), 1);
+  assert.equal(importNotes(fresh, exportNotes(s)), 0);
+  assert.equal(markOf(lot, getMarks(fresh)), "hidden");
+  setMark(s, lot, null);
+  assert.deepEqual(getMarks(s), []);
+  assert.deepEqual(getMarks(memory({ lots: '[{"mark":"saved"},null]' })), []);
 });
