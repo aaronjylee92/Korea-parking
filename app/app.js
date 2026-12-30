@@ -1,5 +1,5 @@
-import { STATUS, besideText, check, distance, feeText, findLots, hoursText, kindText, mappedLots } from "./logic.js";
-import { KINDS, addNote, clearParked, deleteNote, elapsed, exportNotes, getNotes, getParked, importNotes, notesNear, setParked } from "./store.js";
+import { STATUS, WALK, besideText, cheapestLots, check, distance, feeText, findLots, findPlaces, hoursText, kindText, mappedLots, nearestZone, priceText } from "./logic.js";
+import { KINDS, addNote, clearParked, deleteNote, elapsed, exportNotes, getMarks, getNotes, getParked, importNotes, markOf, notesNear, setMark, setParked } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
 const RED = "#c8202f";
@@ -19,11 +19,14 @@ let watchId = null;
 let following = false;
 let marker;
 let halo;
-let current = null; // the spot on screen: { point, picked }
+let current = null; // the spot on screen: { point, picked, place }
 let noteAt = null; // fixed when the form opens, so walking away does not move the note
 let carMarker = null;
 let chosenLot = null; // the lot shown on the map from the list or a marker
 let lotPin = null;
+let names = null; // the place list, loaded when the destination box is first used
+let redrawLots = () => {};
+const DOOR = 50; // metres; a building's middle is this far from its street, more or less
 const noteLayer = L.layerGroup();
 
 const map = L.map("map", { zoomControl: false }).setView(GWANGJU, 12);
@@ -147,6 +150,21 @@ function setUpNotesAndCar() {
   renderNotes();
 }
 
+const zoneKind = (zone) => (zone.kind === "school" ? "a school zone, where fines are higher" : "an enforcement zone");
+
+/** For a destination the question is the street outside, so this never says a spot is official parking. */
+function describePlace(r, place, point) {
+  if (r.reason === "outside") return "This app only covers Gwangju Metropolitan City.";
+  if (r.reason === "hazard") return `${place} is right by ${r.hazard.kind === "stop" ? "a bus stop" : "a fire hydrant"}, where stopping is never allowed. Nothing else is mapped within ${DOOR} m.`;
+  if (r.status !== "zone") {
+    // The point is the middle of the place, so for a hospital or campus the street can be well beyond 50 m.
+    const zone = nearestZone(point, data.zones);
+    return `No no-parking zone is mapped within ${DOOR} m of ${place}.${zone < 500 ? ` The nearest is about ${metres(zone)} away.` : ""} That doesn't mean you can park on the street there.`;
+  }
+  if (r.broad) return `${place} is ${r.certain ? "in" : "next to"} a large enforcement area: ${r.zone.name}. Rules vary by street, so use a lot or check the curb.`;
+  return r.certain ? `${place} is in ${zoneKind(r.zone)}: ${r.zone.name}.` : `The street by ${place} may be in ${zoneKind(r.zone)}: ${r.zone.name}.`;
+}
+
 function describe(r, accuracy, picked) {
   const you = picked ? "This spot is" : "You are";
   const may = picked ? "This spot may be" : "You may be";
@@ -155,7 +173,7 @@ function describe(r, accuracy, picked) {
     return `${may} within ${rule} m of ${what}, where stopping is never allowed. Look for it before you park.`;
   }
   if (r.status === "zone") {
-    const kind = r.zone.kind === "school" ? "a school zone, where fines are higher" : "an enforcement zone";
+    const kind = zoneKind(r.zone);
     if (r.broad) return `${r.certain ? you : may} in a large enforcement area: ${r.zone.name}. Rules vary by street, so check the curb and signs.`;
     if (r.certain) return `${you} in ${kind}: ${r.zone.name}.`;
     return `${may} in ${kind}: ${r.zone.name}. It's too close to tell, so don't risk it.`;
@@ -200,9 +218,10 @@ function naverRow(title, lines, href) {
 }
 
 function lotLines(lot) {
-  const away = lot.metres === undefined ? "" : lot.metres < 10 ? "right here" : `${metres(lot.metres)} away`;
+  const away = lot.metres === undefined ? "" : lot.metres < 10 ? "right here" : `${metres(lot.metres)} ${current?.place ? "from there" : "away"}`;
   const facts = [away, kindText(lot), lot.spaces && `${lot.spaces} spaces`].filter(Boolean).join(", ");
-  return [facts[0].toUpperCase() + facts.slice(1), [feeText(lot), lot.hours && hoursText(lot)].filter(Boolean).join(". ")];
+  const price = lot.price === undefined ? "" : lot.price === null ? "Price unknown" : priceText(lot.price);
+  return [price, facts[0].toUpperCase() + facts.slice(1), [lot.price === 0 ? "" : feeText(lot), lot.hours && hoursText(lot)].filter(Boolean).join(". ")];
 }
 
 function lotRow(lot) {
@@ -210,7 +229,7 @@ function lotRow(lot) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "lot";
-  button.append(rowText(lot.name, lotLines(lot)));
+  button.append(rowText(`${markOf(lot, getMarks(storage)) === "saved" ? "★ " : ""}${lot.name}`, lotLines(lot)));
   const go = document.createElement("span");
   go.className = "go";
   go.textContent = "Show on map";
@@ -224,7 +243,7 @@ function lotRow(lot) {
 function chooseLot(lot, move) {
   chosenLot = lot;
   const from = current?.point;
-  const [where, terms] = lotLines(from ? { ...lot, metres: distance(from, lot.at) } : lot);
+  const [, where, terms] = lotLines(from ? { ...lot, metres: distance(from, lot.at) } : lot);
   $("chosen-name").textContent = lot.name;
   $("chosen-where").textContent = [where, lot.address].filter(Boolean).join(". ");
   $("chosen-terms").textContent = terms;
@@ -233,6 +252,8 @@ function chooseLot(lot, move) {
     : besideText(lot, data.enforcement?.beside) || "From the district list. Check the sign for fees and hours.";
   // Naver takes longitude first. On iPhone this hands over to the Naver Map app.
   $("chosen-naver").href = `https://map.naver.com/p/directions/-/${lot.at[1]},${lot.at[0]},${encodeURIComponent(lot.name.replaceAll(",", " "))}/-/car`;
+  $("chosen-save").textContent = markOf(lot, getMarks(storage)) === "saved" ? "Unsave" : "Save";
+  $("chosen-problem").hidden = true;
   $("chosen").hidden = false;
   $("panel").scrollTop = 0;
   lotPin ??= L.marker(lot.at, { interactive: false, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({ className: "pin", iconSize: [40, 40] }) });
@@ -250,20 +271,120 @@ function closeLot() {
   lotPin?.remove();
 }
 
+const visibleLots = () => {
+  const marks = getMarks(storage).filter((m) => m.mark === "hidden");
+  return marks.length ? data.lots.filter((l) => !markOf(l, marks)) : data.lots;
+};
+
+function markLot(lot, mark) {
+  const ok = setMark(storage, lot, mark);
+  $("chosen-problem").hidden = ok;
+  if (!ok) $("chosen-problem").textContent = "Couldn't save. This phone is blocking storage or is full.";
+  if (ok) marksChanged();
+  return ok;
+}
+
+function marksChanged() {
+  redrawLots();
+  renderHidden();
+  // A hidden lot no longer counts as official parking, so the answer may change too.
+  if (current) render(current.point, current.accuracy, current.picked, current.place);
+  else renderLots();
+}
+
+function renderHidden() {
+  const hidden = getMarks(storage).filter((m) => m.mark === "hidden");
+  $("hidden-lots").hidden = !hidden.length;
+  $("hidden-title").textContent = `Hidden places (${hidden.length})`;
+  $("hidden-list").replaceChildren(...hidden.map((lot) => {
+    const li = document.createElement("li");
+    li.className = "split";
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "second";
+    back.textContent = "Show again";
+    back.addEventListener("click", () => markLot(lot, null));
+    li.append(rowText(lot.name, []), back);
+    return li;
+  }));
+}
+
+async function findPlace(e) {
+  e.preventDefault();
+  $("place").blur(); // puts the keyboard away
+  const text = $("place").value;
+  $("place-list").replaceChildren();
+  $("place-info").hidden = !text.trim();
+  if (!text.trim()) return;
+  $("place-info").textContent = "Looking…";
+  try {
+    if (!names) {
+      const res = await fetch("data/names.json");
+      if (!res.ok) throw new Error(res.status);
+      names = await res.json();
+      // Some big places are only on the map by their car park.
+      for (const lot of data.lots) if (!lot.name.startsWith("Unnamed")) names.names.push([lot.name, "", ...lot.at, -1]);
+    }
+  } catch {
+    $("place-info").textContent = "Couldn't load the place list. Check your connection and try again.";
+    return;
+  }
+  const { exact, places } = findPlaces(text, names, current?.point);
+  $("place-info").textContent = !places.length ? "Not found. Try a nearby landmark or a street address, or tap the map."
+    : exact ? "Choose one:" : "No exact match. These are the closest:";
+  $("place-list").replaceChildren(...places.map((place) => {
+    const li = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "lot";
+    const far = current && !current.place ? `${metres(distance(current.point, place.at))} away` : "";
+    button.append(rowText(place.name, [[place.english, data.districts[place.district]?.name, far].filter(Boolean).join(", ")]));
+    button.addEventListener("click", () => goTo(place));
+    li.append(button);
+    return li;
+  }));
+}
+
+function goTo(place) {
+  following = false;
+  closeLot();
+  stopWatching();
+  $("locate").textContent = "Check my location";
+  clearPlaces();
+  render(place.at, DOOR, true, place.name);
+  map.setView(place.at, 17);
+  $("panel").scrollTop = 0;
+}
+
+function clearPlaces() {
+  $("place-list").replaceChildren();
+  $("place-info").hidden = true;
+}
+
+function drawPublic() {
+  const layer = L.layerGroup().addTo(map);
+  return () => {
+    layer.clearLayers();
+    for (const lot of visibleLots().filter((l) => l.public)) {
+      L.marker(lot.at, { keyboard: false, icon: L.divIcon({ className: "", iconSize: [24, 24], html: `<svg viewBox="0 0 60 60" width="24" height="24">${SIGNS.lot}</svg>` }) }).on("click", () => chooseLot(lot, false)).addTo(layer);
+    }
+  };
+}
+
 function drawMapped(renderer) {
   const layer = L.layerGroup().addTo(map);
   const update = () => {
     layer.clearLayers();
     if (map.getZoom() < 15) return;
     const view = map.getBounds().pad(0.2);
-    for (const lot of data.lots) {
+    for (const lot of visibleLots()) {
       if (lot.public || !view.contains(lot.at)) continue;
       L.circleMarker(lot.at, { renderer, radius: 7, color: BLUE, weight: 2.5, fillColor: "#fff", fillOpacity: 1, bubblingMouseEvents: false })
         .on("click", () => chooseLot(lot, false)).addTo(layer);
     }
   };
   map.on("moveend", update);
-  update();
+  return update;
 }
 
 function renderLots() {
@@ -272,11 +393,26 @@ function renderLots() {
   for (const chip of document.querySelectorAll(".chip")) chosen[chip.dataset.filter] = chip.getAttribute("aria-pressed") === "true";
   const narrowed = Boolean(query) || Object.values(chosen).some(Boolean);
   const ask = narrowed || current;
-  const lots = ask ? findLots(data.lots, { query, ...chosen, point: current?.point ?? null, count: narrowed ? 10 : 5 }) : [];
-  $("lots-title").textContent = narrowed ? "Matching lots" : current ? "Nearest parking" : "Find parking";
+  const { saved: onlySaved, ...filters } = chosen;
+  const marks = getMarks(storage);
+  const pool = onlySaved ? visibleLots().filter((l) => markOf(l, marks) === "saved") : visibleLots();
+  const minutes = Number($("stay").value);
+  const point = current?.point ?? null;
+  $("stay-info").hidden = !minutes;
+  let lots = [];
+  if (minutes && point) {
+    const { known, unknown } = cheapestLots(point, findLots(pool, { query, ...filters, count: Infinity }), minutes);
+    lots = [...known, ...unknown];
+    $("stay-info").textContent = `${known.length ? "" : `No price is listed within ${metres(WALK)}. `}Estimates assume you pay for the whole stay, and may use a day pass. Check the opening hours and the sign.`;
+  } else {
+    if (minutes) $("stay-info").textContent = "Check your location or pick a destination to compare prices.";
+    if (ask) lots = findLots(pool, { query, ...filters, point, count: narrowed ? 10 : 5 });
+  }
+  $("lots-title").textContent = narrowed ? "Matching lots" : current?.place ? `Parking near ${current.place}` : current ? "Nearest parking" : "Find parking";
   $("lot-list").replaceChildren(...lots.map(lotRow));
   $("lots-empty").hidden = !ask || lots.length > 0;
-  $("lots-empty").textContent = "No listed lot matches. Try fewer filters or a shorter name.";
+  $("lots-empty").textContent = onlySaved && !marks.some((m) => m.mark === "saved") ? "Nothing saved yet. Tap a place, then Save."
+    : minutes && point ? `Nothing matches within ${metres(WALK)}. Try fewer filters.` : "No listed lot matches. Try fewer filters or a shorter name.";
 }
 
 // From district notices and news, so each carries its source. `null` means nothing was found.
@@ -332,12 +468,14 @@ async function restoreBackup(file) {
   const added = file.size > 5e6 ? null : importNotes(storage, await file.text());
   if (added === null) $("backup-result").textContent = "That file isn't a notes backup from this app.";
   else if (added === false) $("backup-result").textContent = "Couldn't save. This phone is blocking storage or is full.";
-  else $("backup-result").textContent = added ? `Restored ${added} ${added === 1 ? "note" : "notes"}.` : "Nothing new: those notes are already here.";
+  else $("backup-result").textContent = added ? `Restored ${added} ${added === 1 ? "item" : "items"}.` : "Nothing new: everything in it is already here.";
   renderNotes();
+  if (added) marksChanged();
 }
 
 function setUpFindAndBackup() {
   $("search").addEventListener("input", renderLots);
+  $("stay").addEventListener("change", renderLots);
   for (const chip of document.querySelectorAll(".chip")) {
     chip.addEventListener("click", () => {
       chip.setAttribute("aria-pressed", String(chip.getAttribute("aria-pressed") !== "true"));
@@ -370,10 +508,10 @@ function drawHazards(renderer) {
   update();
 }
 
-function render(point, accuracy, picked) {
-  const r = check(point, accuracy, data);
-  current = { point, picked };
-  show(r.status, STATUS[r.status], describe(r, accuracy, picked));
+function render(point, accuracy, picked, place = null) {
+  const r = check(point, accuracy, { ...data, lots: visibleLots() });
+  current = { point, accuracy, picked, place };
+  show(r.status, STATUS[r.status], place ? describePlace(r, place, point) : describe(r, accuracy, picked));
 
   if (r.zone && r.hazard) $("detail").textContent += ` ${r.hazard.kind === "stop" ? "A bus stop" : "A fire hydrant"} is close by too.`;
   if (r.status === "zone" && r.lot) {
@@ -388,7 +526,7 @@ function render(point, accuracy, picked) {
   $("unplaced").hidden = r.district?.name !== "Dong-gu" || !data.unplaced?.length;
 
   // Too rough to be worth saving.
-  $("actions").hidden = r.reason === "rough" || noteAt !== null;
+  $("actions").hidden = r.reason === "rough" || place !== null || noteAt !== null;
   renderParked();
   renderNotes();
 
@@ -469,16 +607,25 @@ async function start() {
   $("unplaced-list").replaceChildren(
     ...(data.unplaced ?? []).map((lot) => naverRow(lot.name, [[feeText(lot), `${lot.spaces} spaces`].filter(Boolean).join(", ")], searchLink(lot.address))),
   );
-  for (const lot of data.lots.filter((l) => l.public)) {
-    L.marker(lot.at, { keyboard: false, icon: L.divIcon({ className: "", iconSize: [24, 24], html: `<svg viewBox="0 0 60 60" width="24" height="24">${SIGNS.lot}</svg>` }) }).on("click", () => chooseLot(lot, false)).addTo(map);
-  }
   const fetched = day(`${data.fetched}T00:00:00`);
   const lotSource = data.lotDates?.length ? `Lots, fees and hours: the national parking list, last updated by the districts between ${data.lotDates.map((d) => day(`${d}T00:00:00`)).join(" and ")}, so check the sign.` : "";
   const mapSource = data.osmDate ? `Parking circled in blue: district lists of private lots, and OpenStreetMap contributors, ${day(`${data.osmDate}T00:00:00`)}.` : "";
-  $("source").textContent = `Zones: Gwangju C-ITS via data.go.kr, downloaded ${fetched}. The city doesn't date its enforcement zones; school zones are from ${data.schoolYear}. ${lotSource} ${mapSource} Bus stops: Ministry of Land, Nov 2026. Hydrants: Gwangsan Fire Station, May 2026, so only Gwangsan-gu has them. Red is enforcement, brown is school, purple dots are bus stops and orange dots are hydrants. Your location is checked on this phone and never sent to us. The curb and signs always win.`;
+  $("source").textContent = `Zones: Gwangju C-ITS via data.go.kr, downloaded ${fetched}. The city doesn't date its enforcement zones; school zones are from ${data.schoolYear}. ${lotSource} ${mapSource} Bus stops: Ministry of Land, Nov 2026. Hydrants: Gwangsan Fire Station, May 2026, so only Gwangsan-gu has them. Red is enforcement, brown is school, purple dots are bus stops and orange dots are hydrants. Your location is checked on this phone and never sent to us, and neither is what you search for. The curb and signs always win.`;
 
   drawHazards(canvas);
-  drawMapped(canvas);
+  const drawings = [drawPublic(), drawMapped(canvas)];
+  redrawLots = () => drawings.forEach((draw) => draw());
+  redrawLots();
+  renderHidden();
+  $("going").addEventListener("submit", findPlace);
+  $("place").addEventListener("input", () => { if (!$("place").value) clearPlaces(); });
+  $("chosen-save").addEventListener("click", () => {
+    const lot = chosenLot;
+    if (markLot(lot, markOf(lot, getMarks(storage)) === "saved" ? null : "saved")) chooseLot(lot, false);
+  });
+  $("chosen-hide").addEventListener("click", () => {
+    if (markLot(chosenLot, "hidden")) closeLot();
+  });
   $("chosen-close").addEventListener("click", closeLot);
   setUpFindAndBackup();
   renderLots();
@@ -486,11 +633,15 @@ async function start() {
   $("locate").disabled = false;
   $("locate").addEventListener("click", () => {
     closeLot();
+    clearPlaces();
+    $("place").value = "";
     locate();
   });
   map.on("click", (e) => {
     following = false;
     closeLot();
+    clearPlaces();
+    $("place").value = "";
     stopWatching();
     $("locate").textContent = "Check my location";
     render([e.latlng.lat, e.latlng.lng], 0, true);

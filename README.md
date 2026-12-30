@@ -18,3 +18,5 @@ Map and district boundaries © OpenStreetMap contributors (ODbL). Zones: Gwangju
 ## OpenStreetMap parking
 
 `app/data/osm.json` holds parking areas from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, under the Open Database License (ODbL). The app lists them but never uses them to say "Official parking here".
+
+`app/data/names.json` holds place names and street addresses from the same source, for the destination search. The search runs on the phone.

@@ -1,8 +1,8 @@
 // Network first, so updates arrive by themselves; the saved copy covers bad signal and offline.
-const CACHE = "parking-v5";
+const CACHE = "parking-v6";
 const FILES = [
   "./", "style.css", "app.js", "logic.js", "store.js", "manifest.webmanifest", "vendor/leaflet.js", "vendor/leaflet.css",
-  "data/zones.json", "data/districts.json", "data/places.json", "data/enforcement.json", "data/osm.json", "icons/icon-180.png", "icons/icon-192.png",
+  "data/zones.json", "data/districts.json", "data/places.json", "data/enforcement.json", "data/osm.json", "data/names.json", "icons/icon-180.png", "icons/icon-192.png",
 ];
 const WAIT = 3000;
 

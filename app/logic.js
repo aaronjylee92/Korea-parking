@@ -89,6 +89,69 @@ export function findLots(lots, { query = "", official = false, free = false, str
   return point ? nearbyLots(point, found, count) : found.slice(0, count);
 }
 
+// What people type, and the name on the map.
+const NICKNAMES = {
+  전남대병원: "전남대학교병원", 조선대병원: "조선대학교병원", 광주시청: "시청", 광주광역시청: "시청", 아시아문화전당: "국립아시아문화전당",
+  버스터미널: "유스퀘어", 광주버스터미널: "유스퀘어", 종합버스터미널: "유스퀘어", 광주종합버스터미널: "유스퀘어", 광주터미널: "유스퀘어", 터미널: "유스퀘어",
+};
+
+/** Finds places and street addresses by typed text. Runs on the phone, so nothing typed is sent anywhere. */
+export function findPlaces(text, { names, streets }, point = null, count = 6) {
+  const words = (NICKNAMES[plain(text)] ?? text).trim().split(/\s+/).map(plain).filter((w) => w && !/^(광주|광주시|광주광역시|동구|서구|남구|북구|광산구)$/.test(w));
+  const typed = words.join("");
+  if (!typed) return { exact: true, places: [] };
+
+  const [, street, number] = typed.match(/^(.*?(?:로|길))(\d+(?:-\d+)?)$/) ?? [];
+  if (street && streets[street]) {
+    const wanted = parseInt(number, 10);
+    const all = Object.entries(streets[street]);
+    const same = all.filter(([n]) => n === number);
+    const close = same.length ? same : all.sort((a, b) => Math.abs(parseInt(a[0], 10) - wanted) - Math.abs(parseInt(b[0], 10) - wanted)).slice(0, 3);
+    return { exact: same.length > 0, places: close.map(([n, at]) => ({ name: `${street} ${n}`, at })) };
+  }
+
+  // Drop words from the end until something matches, e.g. a branch name nobody has mapped.
+  for (let used = words.length; used > 0; used--) {
+    const parts = words.slice(0, used);
+    const whole = parts.join("");
+    const found = [];
+    for (const [name, english, lat, lng, district] of names) {
+      const forms = [plain(name), plain(english)];
+      const hit = forms.find((f) => f && parts.every((w) => f.includes(w)));
+      if (!hit) continue;
+      const bare = hit.replace(/^광주(?=.{2})/, "");
+      const rank = hit === whole || bare === whole ? 0 : hit.startsWith(whole) || bare.startsWith(whole) ? 1 : 2;
+      found.push({ name, english, at: [lat, lng], district, rank, metres: point ? distance(point, [lat, lng]) : hit.length });
+    }
+    if (found.length) return { exact: used === words.length, places: found.sort((a, b) => a.rank - b.rank || a.metres - b.metres).slice(0, count) };
+  }
+  return { exact: true, places: [] };
+}
+
+/** Metres to the closest mapped no-parking zone, whatever the distance. */
+export const nearestZone = (p, zones) => Math.min(...zones.map((z) => distanceToZone(p, z.rings)));
+
+/** Estimated price in won for a stay, or null when the real price isn't known. */
+export function stayCost(lot, minutes) {
+  // "Free" from a volunteer map only counts when the place is also mapped as open to anyone.
+  if (lot.cost === "free") return !lot.mapped || /^(yes|permissive)$/.test(lot.access) ? 0 : null;
+  if (lot.cost !== "paid" || !lot.fee) return null;
+  const [first, price, step, stepPrice, dayPass] = lot.fee;
+  const total = price + Math.ceil(Math.max(0, minutes - first) / step) * stepPrice;
+  return dayPass ? Math.min(total, dayPass) : total;
+}
+
+export const WALK = 800; // metres, about 12 minutes
+
+/** Cheapest known prices within a walk of the point, then the nearest places whose price isn't known. */
+export function cheapestLots(point, lots, minutes) {
+  const near = nearbyLots(point, lots, lots.length).filter((l) => l.metres <= WALK).map((l) => ({ ...l, price: stayCost(l, minutes) }));
+  const known = near.filter((l) => l.price !== null).sort((a, b) => a.price - b.price || a.metres - b.metres);
+  return { known: known.slice(0, 6), unknown: near.filter((l) => l.price === null).slice(0, 3) };
+}
+
+export const priceText = (price) => (price ? `About ${won(price)}` : "Free");
+
 const ROADSIDE = new Set(["street_side", "lane", "layby", "on_street"]);
 
 /** OpenStreetMap places as lots. `public` stays false, so they can never give the "Official parking here" answer. */
