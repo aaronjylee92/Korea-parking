@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { areaOf, besideText, check, distance, distanceToZone, feeText, findLots, hoursText, inside, nearbyLots, openNow } from "../app/logic.js";
+import { areaOf, besideText, check, distance, distanceToZone, feeText, findLots, hoursText, inside, kindText, mappedLots, nearbyLots, openNow } from "../app/logic.js";
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../app/data/${f}.json`, import.meta.url)));
 const M = 1 / 110950; // one metre of latitude
@@ -163,4 +163,14 @@ test("lots with past tickets at their own address carry a warning", () => {
   assert.equal(besideText(lot, undefined), "");
   const { beside } = JSON.parse(readFileSync(new URL("../app/data/enforcement.json", import.meta.url)));
   assert.ok(real.lots.filter((l) => besideText(l, beside)).length >= 8);
+});
+
+test("OpenStreetMap places are listed but never answer official parking", () => {
+  const lots = mappedLots(read("osm").places);
+  assert.ok(lots.length > 1000);
+  for (const lot of lots.filter((_, i) => i % 10 === 0)) assert.notEqual(check(lot.at, 5, { ...real, lots }).status, "lot");
+  assert.equal(findLots(lots, { official: true }).length, 0);
+  assert.equal(kindText(mappedLots([{ at: [35, 126], access: "" }])[0]), "may be private");
+  assert.match(kindText({ mapped: true, access: "customers" }), /customers/);
+  assert.equal(kindText({ public: true }), "public lot");
 });

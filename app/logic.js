@@ -81,12 +81,29 @@ export function openNow({ hours }, now = Date.now()) {
 const plain = (text) => text.normalize("NFC").toLowerCase().replace(/\s+/g, "");
 
 /** Lots matching a typed name or address and every chosen filter; nearest first when a point is known. */
-export function findLots(lots, { query = "", free = false, street = false, open = false, point = null, count = 3, now } = {}) {
+export function findLots(lots, { query = "", official = false, free = false, street = false, open = false, point = null, count = 3, now } = {}) {
   const wanted = plain(query);
   const found = lots.filter((l) =>
     (!wanted || plain(`${l.name} ${l.address}`).includes(wanted)) &&
-    (!free || l.cost === "free") && (!street || l.street) && (!open || openNow(l, now)));
+    (!official || l.public) && (!free || l.cost === "free") && (!street || l.street) && (!open || openNow(l, now)));
   return point ? nearbyLots(point, found, count) : found.slice(0, count);
+}
+
+const ROADSIDE = new Set(["street_side", "lane", "layby", "on_street"]);
+
+/** OpenStreetMap places as lots. `public` stays false, so they can never give the "Official parking here" answer. */
+export function mappedLots(places = []) {
+  return places.map((p) => ({
+    ...p, name: p.name || (ROADSIDE.has(p.type) ? "Unnamed roadside parking" : "Unnamed parking area"),
+    address: "", public: false, street: false, mapped: true,
+  }));
+}
+
+/** What sort of parking a lot is, in a few words. */
+export function kindText(lot) {
+  if (!lot.mapped) return lot.street ? "street parking" : lot.public ? "public lot" : "private lot";
+  if (/customers|destination/.test(lot.access)) return "for customers or visitors";
+  return /yes|permissive/.test(lot.access) ? "mapped as open to anyone" : "may be private";
 }
 
 /** A warning for lots whose own address appears in past ticket records. `beside` maps "lat,lng" to [count, from, to]. */

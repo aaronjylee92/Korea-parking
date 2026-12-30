@@ -19,6 +19,16 @@
 <body>
 <div id="map" role="application" aria-label="Map of no-parking zones and parking lots"></div>
 <main id="panel">
+  <div id="chosen" aria-live="polite" hidden>
+    <h2 id="chosen-name"></h2>
+    <p id="chosen-where"></p>
+    <p id="chosen-terms"></p>
+    <p class="small" id="chosen-note"></p>
+    <div class="row">
+      <a id="chosen-naver" class="button" target="_blank" rel="noopener">Open Naver Map</a>
+      <button id="chosen-close" class="second" type="button">Close</button>
+    </div>
+  </div>
   <div id="answer" data-status="idle" aria-live="polite">
     <div id="sign" aria-hidden="true"></div>
     <div>
@@ -64,13 +74,14 @@
     <h2 id="lots-title">Find parking</h2>
     <input id="search" type="search" autocomplete="off" enterkeyhint="search" aria-label="Search lots by name or address" placeholder="Lot name or address, e.g. 대인시장">
     <div id="filters" role="group" aria-label="Filters">
+      <button type="button" class="chip" data-filter="official" aria-pressed="false">Public lots</button>
       <button type="button" class="chip" data-filter="free" aria-pressed="false">Free</button>
       <button type="button" class="chip" data-filter="street" aria-pressed="false">Street parking</button>
       <button type="button" class="chip" data-filter="open" aria-pressed="false">Open now</button>
     </div>
     <p id="lots-empty" hidden></p>
     <ul id="lot-list"></ul>
-    <p class="small">Fees and hours come from the district lists and can be out of date. Open now doesn't know public holidays. Check the sign.</p>
+    <p class="small">Tap a place to see it on the map. Places marked "may be private" are mapped by volunteers, not by the district. Fees and hours come from the district lists and can be out of date. Open now doesn't know public holidays. Check the sign.</p>
   </section>
   <details id="unplaced" hidden>
     <summary>More street parking in Dong-gu, by address</summary>

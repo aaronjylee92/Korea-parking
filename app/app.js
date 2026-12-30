@@ -1,4 +1,4 @@
-import { STATUS, besideText, check, distance, feeText, findLots, hoursText } from "./logic.js";
+import { STATUS, besideText, check, distance, feeText, findLots, hoursText, kindText, mappedLots } from "./logic.js";
 import { KINDS, addNote, clearParked, deleteNote, elapsed, exportNotes, getNotes, getParked, importNotes, notesNear, setParked } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -22,6 +22,8 @@ let halo;
 let current = null; // the spot on screen: { point, picked }
 let noteAt = null; // fixed when the form opens, so walking away does not move the note
 let carMarker = null;
+let chosenLot = null; // the lot shown on the map from the list or a marker
+let lotPin = null;
 const noteLayer = L.layerGroup();
 
 const map = L.map("map", { zoomControl: false }).setView(GWANGJU, 12);
@@ -169,12 +171,7 @@ function describe(r, accuracy, picked) {
 
 const searchLink = (text) => `https://map.naver.com/p/search/${encodeURIComponent(text)}`;
 
-function naverRow(title, lines, href) {
-  const li = document.createElement("li");
-  const a = document.createElement("a");
-  a.href = href;
-  a.target = "_blank";
-  a.rel = "noopener";
+function rowText(title, lines) {
   const text = document.createElement("span");
   const name = document.createElement("strong");
   name.textContent = title;
@@ -185,21 +182,88 @@ function naverRow(title, lines, href) {
     line.textContent = words;
     text.append(line);
   }
+  return text;
+}
+
+function naverRow(title, lines, href) {
+  const li = document.createElement("li");
+  const a = document.createElement("a");
+  a.href = href;
+  a.target = "_blank";
+  a.rel = "noopener";
   const go = document.createElement("span");
   go.className = "go";
   go.textContent = "Naver Map";
-  a.append(text, go);
+  a.append(rowText(title, lines), go);
   li.append(a);
   return li;
 }
 
-function lotRow(lot) {
-  const kind = lot.street ? "street parking" : lot.public ? "public lot" : "private lot";
+function lotLines(lot) {
   const away = lot.metres === undefined ? "" : lot.metres < 10 ? "right here" : `${metres(lot.metres)} away`;
-  const facts = [away, kind, lot.spaces && `${lot.spaces} spaces`].filter(Boolean).join(", ");
+  const facts = [away, kindText(lot), lot.spaces && `${lot.spaces} spaces`].filter(Boolean).join(", ");
+  return [facts[0].toUpperCase() + facts.slice(1), [feeText(lot), lot.hours && hoursText(lot)].filter(Boolean).join(". ")];
+}
+
+function lotRow(lot) {
+  const li = document.createElement("li");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "lot";
+  button.append(rowText(lot.name, lotLines(lot)));
+  const go = document.createElement("span");
+  go.className = "go";
+  go.textContent = "Show on map";
+  button.append(go);
+  button.addEventListener("click", () => chooseLot(lot, true));
+  li.append(button);
+  return li;
+}
+
+/** Shows a lot on our own map. Naver Map only opens from the button on its card. */
+function chooseLot(lot, move) {
+  chosenLot = lot;
+  const from = current?.point;
+  const [where, terms] = lotLines(from ? { ...lot, metres: distance(from, lot.at) } : lot);
+  $("chosen-name").textContent = lot.name;
+  $("chosen-where").textContent = [where, lot.address].filter(Boolean).join(". ");
+  $("chosen-terms").textContent = terms;
+  $("chosen-note").textContent = lot.mapped
+    ? "From OpenStreetMap, which volunteers edit. It may be private or gone, so check the sign before you go in."
+    : besideText(lot, data.enforcement?.beside) || "From the district list. Check the sign for fees and hours.";
   // Naver takes longitude first. On iPhone this hands over to the Naver Map app.
-  const href = `https://map.naver.com/p/directions/-/${lot.at[1]},${lot.at[0]},${encodeURIComponent(lot.name.replaceAll(",", " "))}/-/car`;
-  return naverRow(lot.name, [facts[0].toUpperCase() + facts.slice(1), [feeText(lot), hoursText(lot)].filter(Boolean).join(". ")], href);
+  $("chosen-naver").href = `https://map.naver.com/p/directions/-/${lot.at[1]},${lot.at[0]},${encodeURIComponent(lot.name.replaceAll(",", " "))}/-/car`;
+  $("chosen").hidden = false;
+  $("panel").scrollTop = 0;
+  lotPin ??= L.marker(lot.at, { interactive: false, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({ className: "pin", iconSize: [40, 40] }) });
+  lotPin.setLatLng(lot.at).addTo(map);
+  if (!move) return;
+  map.invalidateSize();
+  // Show you and the lot together when that still reads as a street map.
+  if (from && distance(from, lot.at) < 3000) map.fitBounds([from, lot.at], { padding: [48, 48], maxZoom: 17 });
+  else map.setView(lot.at, 17);
+}
+
+function closeLot() {
+  chosenLot = null;
+  $("chosen").hidden = true;
+  lotPin?.remove();
+}
+
+function drawMapped(renderer) {
+  const layer = L.layerGroup().addTo(map);
+  const update = () => {
+    layer.clearLayers();
+    if (map.getZoom() < 15) return;
+    const view = map.getBounds().pad(0.2);
+    for (const lot of data.lots) {
+      if (lot.public || !view.contains(lot.at)) continue;
+      L.circleMarker(lot.at, { renderer, radius: 7, color: BLUE, weight: 2.5, fillColor: "#fff", fillOpacity: 1, bubblingMouseEvents: false })
+        .on("click", () => chooseLot(lot, false)).addTo(layer);
+    }
+  };
+  map.on("moveend", update);
+  update();
 }
 
 function renderLots() {
@@ -208,8 +272,8 @@ function renderLots() {
   for (const chip of document.querySelectorAll(".chip")) chosen[chip.dataset.filter] = chip.getAttribute("aria-pressed") === "true";
   const narrowed = Boolean(query) || Object.values(chosen).some(Boolean);
   const ask = narrowed || current;
-  const lots = ask ? findLots(data.lots, { query, ...chosen, point: current?.point ?? null, count: narrowed ? 10 : 3 }) : [];
-  $("lots-title").textContent = narrowed ? "Matching lots" : current ? "Nearest listed lots" : "Find parking";
+  const lots = ask ? findLots(data.lots, { query, ...chosen, point: current?.point ?? null, count: narrowed ? 10 : 5 }) : [];
+  $("lots-title").textContent = narrowed ? "Matching lots" : current ? "Nearest parking" : "Find parking";
   $("lot-list").replaceChildren(...lots.map(lotRow));
   $("lots-empty").hidden = !ask || lots.length > 0;
   $("lots-empty").textContent = "No listed lot matches. Try fewer filters or a shorter name.";
@@ -356,7 +420,7 @@ function locate() {
       remember();
       render(point, coords.accuracy, false);
       // Recentre at first and after real movement, so the map can still be dragged.
-      if (!centred || distance(centred, point) > 50) {
+      if (!chosenLot && (!centred || distance(centred, point) > 50)) {
         map.setView(point, 17);
         centred = point;
       }
@@ -390,8 +454,8 @@ async function start() {
     };
     // The extras are useful but not essential, so the check still works without them.
     const extra = (f) => get(f).catch(() => undefined);
-    const [main, districts, places, enforcement] = await Promise.all([get("zones"), get("districts"), extra("places"), extra("enforcement")]);
-    data = { ...main, districts, places, enforcement };
+    const [main, districts, places, enforcement, osm] = await Promise.all([get("zones"), get("districts"), extra("places"), extra("enforcement"), extra("osm")]);
+    data = { ...main, lots: [...main.lots, ...mappedLots(osm?.places)], osmDate: osm?.date, districts, places, enforcement };
   } catch {
     show("idle", "Couldn't load the zone data", "Check your connection, then close and reopen the app.");
     return;
@@ -406,20 +470,27 @@ async function start() {
     ...(data.unplaced ?? []).map((lot) => naverRow(lot.name, [[feeText(lot), `${lot.spaces} spaces`].filter(Boolean).join(", ")], searchLink(lot.address))),
   );
   for (const lot of data.lots.filter((l) => l.public)) {
-    L.marker(lot.at, { interactive: false, keyboard: false, icon: L.divIcon({ className: "", iconSize: [24, 24], html: `<svg viewBox="0 0 60 60" width="24" height="24">${SIGNS.lot}</svg>` }) }).addTo(map);
+    L.marker(lot.at, { keyboard: false, icon: L.divIcon({ className: "", iconSize: [24, 24], html: `<svg viewBox="0 0 60 60" width="24" height="24">${SIGNS.lot}</svg>` }) }).on("click", () => chooseLot(lot, false)).addTo(map);
   }
   const fetched = day(`${data.fetched}T00:00:00`);
   const lotSource = data.lotDates?.length ? `Lots, fees and hours: the national parking list, last updated by the districts between ${data.lotDates.map((d) => day(`${d}T00:00:00`)).join(" and ")}, so check the sign.` : "";
-  $("source").textContent = `Zones: Gwangju C-ITS via data.go.kr, downloaded ${fetched}. The city doesn't date its enforcement zones; school zones are from ${data.schoolYear}. ${lotSource} Bus stops: Ministry of Land, Nov 2026. Hydrants: Gwangsan Fire Station, May 2026, so only Gwangsan-gu has them. Red is enforcement, brown is school, purple dots are bus stops and orange dots are hydrants. Your location is checked on this phone and never sent to us. The curb and signs always win.`;
+  const mapSource = data.osmDate ? `Parking circled in blue: district lists of private lots, and OpenStreetMap contributors, ${day(`${data.osmDate}T00:00:00`)}.` : "";
+  $("source").textContent = `Zones: Gwangju C-ITS via data.go.kr, downloaded ${fetched}. The city doesn't date its enforcement zones; school zones are from ${data.schoolYear}. ${lotSource} ${mapSource} Bus stops: Ministry of Land, Nov 2026. Hydrants: Gwangsan Fire Station, May 2026, so only Gwangsan-gu has them. Red is enforcement, brown is school, purple dots are bus stops and orange dots are hydrants. Your location is checked on this phone and never sent to us. The curb and signs always win.`;
 
   drawHazards(canvas);
+  drawMapped(canvas);
+  $("chosen-close").addEventListener("click", closeLot);
   setUpFindAndBackup();
   renderLots();
   setUpNotesAndCar();
   $("locate").disabled = false;
-  $("locate").addEventListener("click", locate);
+  $("locate").addEventListener("click", () => {
+    closeLot();
+    locate();
+  });
   map.on("click", (e) => {
     following = false;
+    closeLot();
     stopWatching();
     $("locate").textContent = "Check my location";
     render([e.latlng.lat, e.latlng.lng], 0, true);
